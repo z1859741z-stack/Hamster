@@ -117,6 +117,8 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     case "english": setKeyboardType(.alphabetic(.lowercased))
     default:
       if part.hasPrefix("input:") {
+        // 先清空 RIME：键盘视图被重建时（深色截图实测）第二个控制器会再执行一次，不清空就会叠成「nihaonihao」。
+        rimeContext.reset()
         for char in part.dropFirst("input:".count) { insertText(String(char)) }
       } else if part.hasPrefix("press:") {
         let target = String(part.dropFirst("press:".count))

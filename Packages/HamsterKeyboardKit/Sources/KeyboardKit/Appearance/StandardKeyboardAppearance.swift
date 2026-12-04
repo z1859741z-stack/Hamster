@@ -162,7 +162,8 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
     if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, let image = image {
       switch action {
       case .shift: return image.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 20.5, weight: .medium)) ?? image
-      case .backspace: return image.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 21, weight: .medium)) ?? image
+      // ⌫ 用代码自绘（SF delete.left 比例偏高：22.3×19 对 ref3 的 24.2×18）。
+      case .backspace: return DoubaoGlyphs.cachedDeleteImage
       default: break
       }
     }
@@ -621,9 +622,10 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
     if action.isShortCommand {
       return 16
     }
-    // 豆包风格：「123」18pt（r2），其余切换键文字 17pt，回车文字约 16pt（ref4 量得）。
+    // 豆包风格：「123」19pt（r2 实测），其余切换键文字 17pt，回车文字约 16pt（ref4 量得）。
     if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone {
-      if case .keyboardType = action { return buttonText(for: action) == "123" ? 18 : 17 }
+      // r2 实测：18pt 时「123」27.3×13.0pt，ref3 为 29.0×12.8、as1 为 29.8×14.1 → 取 19pt。
+      if case .keyboardType = action { return buttonText(for: action) == "123" ? 19 : 17 }
       if action.isPrimaryAction { return 16 }
     }
     if let override = buttonFontSizePadOverride(for: action) { return override }

@@ -128,6 +128,6 @@ enum DoubaoMetrics {
   static func toolbarSideMargin(width: CGFloat) -> CGFloat { ((horizontalInset(width: width) + width * 0.0236) * 2).rounded() / 2 }
   /// 圆钮与胶囊间距 ≈ 0.030W（440pt ≈ 13pt）。
   static func toolbarSpacing(width: CGFloat) -> CGFloat { (width * 0.030).rounded() }
-  /// 工具栏按钮整体相对工具栏中线下移（r2 量得 2pt）。
-  static let toolbarButtonDownShift: CGFloat = 2
+  /// 工具栏按钮整体相对工具栏中线下移：r1 为 -0.5（圆钮中心比 as1 高 1.6pt），r2 下移 2pt 后反而低 1.0~1.4pt，取 +0.5。
+  static let toolbarButtonDownShift: CGFloat = 0.5
 }

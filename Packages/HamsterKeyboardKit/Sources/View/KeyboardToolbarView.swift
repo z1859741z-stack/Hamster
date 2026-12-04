@@ -92,7 +92,7 @@ class KeyboardToolbarView: NibLessView {
     let stack = UIStackView(arrangedSubviews: [doubaoMicImageView, doubaoVoiceLabel])
     stack.axis = .horizontal
     stack.alignment = .center
-    stack.spacing = 3
+    stack.spacing = 1.5
     stack.isUserInteractionEnabled = false
     stack.translatesAutoresizingMaskIntoConstraints = false
     control.addSubview(stack)
@@ -108,7 +108,8 @@ class KeyboardToolbarView: NibLessView {
   }()
 
   lazy var doubaoMicImageView: UIImageView = {
-    let config = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+    // 18pt；r2 实测 semibold 笔画比 as1 重约 20%，改 regular。
+    let config = UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)
     let view = UIImageView(image: UIImage(systemName: "mic", withConfiguration: config))
     view.contentMode = .center
     return view
@@ -116,7 +117,8 @@ class KeyboardToolbarView: NibLessView {
 
   lazy var doubaoVoiceLabel: UILabel = {
     let label = UILabel(frame: .zero)
-    label.text = "点击说话"
+    // 17pt；as1 字距约 17.4pt/字，比系统默认宽约 0.6pt，加字距。
+    label.attributedText = NSAttributedString(string: "点击说话", attributes: [.kern: 0.6, .font: UIFont.systemFont(ofSize: 17, weight: .regular)])
     label.font = UIFont.systemFont(ofSize: 17, weight: .regular)
     return label
   }()

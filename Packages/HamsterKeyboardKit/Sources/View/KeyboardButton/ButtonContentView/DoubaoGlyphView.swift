@@ -108,7 +108,8 @@ final class DoubaoGlyphView: UIView {
     let k: CGFloat = 1.15
     let heights: [CGFloat] = ([4.7, 6.9, 13.5, 7.6, 4.0] as [CGFloat]).map { $0 * k }
     let barWidth: CGFloat = 2.9 * k
-    let pitch: CGFloat = 5 * k
+    // r2 实测：放大后整体宽 26.7pt 比 App Store as1 的 25.2pt 宽 1.5pt，中心距收到 5.5pt（总宽 ≈ 25.3pt）。
+    let pitch: CGFloat = 5.5
     let totalWidth = pitch * CGFloat(heights.count - 1) + barWidth
     let startX = bounds.midX - totalWidth / 2
     DoubaoStyle.spaceWave(dark: isDark).setFill()
@@ -140,8 +141,9 @@ final class DoubaoGlyphView: UIView {
 
   // MARK: - 中/英
 
-  /// ref4：「中」约 15pt 中粗、中心在 (0.30w, 0.39h)；「英」约 10.5pt 灰色、中心在 (0.66w, 0.66h)；
-  /// 右上「┐」弧线约 x 0.61–0.75、y 0.36–0.46；左下「└」弧线约 x 0.24–0.42、y 0.65–0.74。
+  /// r2 按 iOS 真机 ref3 重量（与 App Store as1 一致，旧值来自安卓 ref4）：
+  /// 「中」约 16.5pt 中粗、中心在 (0.355w, 0.40h)；「英」约 13pt 灰色、中心在 (0.645w, 0.62h)；
+  /// 右上「┐」弧线约 x 0.56–0.74、y 0.31–0.45；左下「└」弧线约 x 0.25–0.42、y 0.57–0.71。
   private func drawChineseEnglish(in bounds: CGRect, chineseActive: Bool) {
     let w = bounds.width
     let h = bounds.height
@@ -149,25 +151,25 @@ final class DoubaoGlyphView: UIView {
 
     let bigText = chineseActive ? "中" : "英"
     let smallText = chineseActive ? "英" : "中"
-    drawCentered(bigText, font: .systemFont(ofSize: 15, weight: .semibold), color: primaryColor, center: CGPoint(x: w * 0.30, y: h * 0.39))
-    drawCentered(smallText, font: .systemFont(ofSize: 10.5, weight: .regular), color: secondary, center: CGPoint(x: w * 0.66, y: h * 0.66))
+    drawCentered(bigText, font: .systemFont(ofSize: 16.5, weight: .semibold), color: primaryColor, center: CGPoint(x: w * 0.355, y: h * 0.40))
+    drawCentered(smallText, font: .systemFont(ofSize: 13, weight: .regular), color: secondary, center: CGPoint(x: w * 0.645, y: h * 0.62))
 
     let lineWidth: CGFloat = 1.1
     let radius = min(w, h) * 0.07
 
     let topRight = UIBezierPath()
-    let trStart = CGPoint(x: w * 0.61, y: h * 0.36)
-    let trCorner = CGPoint(x: w * 0.75, y: h * 0.36)
-    let trEnd = CGPoint(x: w * 0.75, y: h * 0.46)
+    let trStart = CGPoint(x: w * 0.56, y: h * 0.315)
+    let trCorner = CGPoint(x: w * 0.735, y: h * 0.315)
+    let trEnd = CGPoint(x: w * 0.735, y: h * 0.45)
     topRight.move(to: trStart)
     topRight.addLine(to: CGPoint(x: trCorner.x - radius, y: trCorner.y))
     topRight.addQuadCurve(to: CGPoint(x: trCorner.x, y: trCorner.y + radius), controlPoint: trCorner)
     topRight.addLine(to: trEnd)
 
     let bottomLeft = UIBezierPath()
-    let blStart = CGPoint(x: w * 0.24, y: h * 0.65)
-    let blCorner = CGPoint(x: w * 0.24, y: h * 0.74)
-    let blEnd = CGPoint(x: w * 0.42, y: h * 0.74)
+    let blStart = CGPoint(x: w * 0.255, y: h * 0.575)
+    let blCorner = CGPoint(x: w * 0.255, y: h * 0.70)
+    let blEnd = CGPoint(x: w * 0.42, y: h * 0.70)
     bottomLeft.move(to: blStart)
     bottomLeft.addLine(to: CGPoint(x: blCorner.x, y: blCorner.y - radius))
     bottomLeft.addQuadCurve(to: CGPoint(x: blCorner.x + radius, y: blCorner.y), controlPoint: blCorner)
@@ -217,6 +219,47 @@ enum DoubaoGlyphs {
         cg.addPath(roundedRectPath(rect, tl: tl, tr: tr, br: br, bl: bl))
         cg.strokePath()
       }
+    }
+    return image.withRenderingMode(.alwaysTemplate)
+  }
+
+  /// 删除键图标（代码自绘，template 图）：左侧尖头的圆角五边形 + 中间 ×。
+  /// r2 按 iOS 真机 ref3 / App Store as1 量得整体约 24.2×18pt（SF delete.left 是 22.3×19，比例对不上），线宽约 1.9pt。
+  static let cachedDeleteImage: UIImage = deleteImage()
+
+  static func deleteImage(width: CGFloat = 24.2, height: CGFloat = 18, lineWidth: CGFloat = 1.9) -> UIImage {
+    let size = CGSize(width: width, height: height)
+    let renderer = UIGraphicsImageRenderer(size: size)
+    let image = renderer.image { context in
+      let cg = context.cgContext
+      cg.setStrokeColor(UIColor.black.cgColor)
+      cg.setLineWidth(lineWidth)
+      cg.setLineJoin(.round)
+      cg.setLineCap(.round)
+      let half = lineWidth / 2
+      let r = CGRect(origin: .zero, size: size).insetBy(dx: half, dy: half)
+      let bodyLeft = r.minX + r.height * 0.5
+      let radius: CGFloat = 3
+      let path = CGMutablePath()
+      path.move(to: CGPoint(x: bodyLeft, y: r.minY))
+      path.addLine(to: CGPoint(x: r.maxX - radius, y: r.minY))
+      path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.minY + radius), radius: radius)
+      path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - radius))
+      path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.maxX - radius, y: r.maxY), radius: radius)
+      path.addLine(to: CGPoint(x: bodyLeft, y: r.maxY))
+      path.addArc(tangent1End: CGPoint(x: r.minX, y: r.midY), tangent2End: CGPoint(x: bodyLeft, y: r.minY), radius: 1.5)
+      path.closeSubpath()
+      cg.addPath(path)
+      cg.strokePath()
+      // ×：中心在主体中间略偏左
+      let cx = (bodyLeft + r.maxX) / 2 - 0.5
+      let cy = r.midY
+      let arm = r.height * 0.21
+      cg.move(to: CGPoint(x: cx - arm, y: cy - arm))
+      cg.addLine(to: CGPoint(x: cx + arm, y: cy + arm))
+      cg.move(to: CGPoint(x: cx + arm, y: cy - arm))
+      cg.addLine(to: CGPoint(x: cx - arm, y: cy + arm))
+      cg.strokePath()
     }
     return image.withRenderingMode(.alwaysTemplate)
   }
