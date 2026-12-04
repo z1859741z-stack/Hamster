@@ -13,6 +13,8 @@ final class DoubaoGlyphView: UIView {
     case commaPeriod(chinese: Bool)
     /// 空格键中间的声波小图标（5 根竖条）。
     case spaceWave
+    /// 数字九宫格空格键上的「␣」图标（代码画的开口向上的细括号）。
+    case spaceBar
     /// 「中/英」切换键：大字是当前语言，小字是另一种语言，中间两段弧形箭头。
     case chineseEnglish(chineseActive: Bool)
   }
@@ -52,6 +54,8 @@ final class DoubaoGlyphView: UIView {
       drawCommaPeriod(in: bounds, chinese: chinese)
     case .spaceWave:
       drawSpaceWave(in: bounds)
+    case .spaceBar:
+      drawSpaceBar(in: bounds)
     case .chineseEnglish(let chineseActive):
       drawChineseEnglish(in: bounds, chineseActive: chineseActive)
     }
@@ -59,29 +63,30 @@ final class DoubaoGlyphView: UIView {
 
   // MARK: - 「，。」
 
-  /// ref4：「。」圆心约在键高 0.33 处、直径约 4pt；「，」头部圆心约在 0.59 处，尾巴到约 0.74。
+  /// r2 按 iOS 真机 ref3 重量（按 440pt 换算）：「。」外径约 4.9pt、圆心约在键高 0.325 处；
+  /// 「，」整体约 4.0×7.5pt（比 r1 小约 25%、笔画更细），头部圆心约在 0.60 处。
   private func drawCommaPeriod(in bounds: CGRect, chinese: Bool) {
     let w = bounds.width
     let h = bounds.height
     let unit = min(h / 47, 1.25)
 
     // 上：句号
-    let periodCenter = CGPoint(x: w / 2, y: h * 0.33)
+    let periodCenter = CGPoint(x: w / 2, y: h * 0.325)
     let periodColor = DoubaoStyle.periodGlyph(dark: isDark)
     if chinese {
-      let ring = UIBezierPath(arcCenter: periodCenter, radius: 2.1 * unit, startAngle: 0, endAngle: .pi * 2, clockwise: true)
-      ring.lineWidth = 1.1 * unit
+      let ring = UIBezierPath(arcCenter: periodCenter, radius: 1.9 * unit, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+      ring.lineWidth = 0.9 * unit
       periodColor.setStroke()
       ring.stroke()
     } else {
-      let dot = UIBezierPath(arcCenter: periodCenter, radius: 1.5 * unit, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+      let dot = UIBezierPath(arcCenter: periodCenter, radius: 1.3 * unit, startAngle: 0, endAngle: .pi * 2, clockwise: true)
       periodColor.setFill()
       dot.fill()
     }
 
     // 下：逗号（圆头 + 向左下弯的尾巴）
-    let r = 2.0 * unit
-    let head = CGPoint(x: w / 2, y: h * 0.59)
+    let r = 1.5 * unit
+    let head = CGPoint(x: w / 2, y: h * 0.60)
     primaryColor.setFill()
     UIBezierPath(arcCenter: head, radius: r, startAngle: 0, endAngle: .pi * 2, clockwise: true).fill()
     let tail = UIBezierPath()
@@ -89,7 +94,7 @@ final class DoubaoGlyphView: UIView {
     tail.addQuadCurve(
       to: CGPoint(x: head.x - r * 0.9, y: head.y + r * 3.4),
       controlPoint: CGPoint(x: head.x + r * 1.0, y: head.y + r * 2.2))
-    tail.lineWidth = r * 1.05
+    tail.lineWidth = r * 0.9
     tail.lineCapStyle = .round
     primaryColor.setStroke()
     tail.stroke()
@@ -97,11 +102,13 @@ final class DoubaoGlyphView: UIView {
 
   // MARK: - 空格声波
 
-  /// ref4：5 根竖条，宽约 3pt、中心距约 5pt，高约 4.7 / 6.9 / 13.5 / 7.6 / 4.0pt。
+  /// ref4：5 根竖条，宽约 3pt、中心距约 5pt，高约 4.7 / 6.9 / 13.5 / 7.6 / 4.0pt；
+  /// r2 对照 App Store as3 整体放大约 15%。
   private func drawSpaceWave(in bounds: CGRect) {
-    let heights: [CGFloat] = [4.7, 6.9, 13.5, 7.6, 4.0]
-    let barWidth: CGFloat = 2.9
-    let pitch: CGFloat = 5
+    let k: CGFloat = 1.15
+    let heights: [CGFloat] = ([4.7, 6.9, 13.5, 7.6, 4.0] as [CGFloat]).map { $0 * k }
+    let barWidth: CGFloat = 2.9 * k
+    let pitch: CGFloat = 5 * k
     let totalWidth = pitch * CGFloat(heights.count - 1) + barWidth
     let startX = bounds.midX - totalWidth / 2
     DoubaoStyle.spaceWave(dark: isDark).setFill()
@@ -109,6 +116,26 @@ final class DoubaoGlyphView: UIView {
       let rect = CGRect(x: startX + CGFloat(i) * pitch, y: bounds.midY - height / 2, width: barWidth, height: height)
       UIBezierPath(roundedRect: rect, cornerRadius: barWidth / 2).fill()
     }
+  }
+
+  // MARK: - 数字九宫格空格「␣」
+
+  /// 豆包 iOS 数字九宫格空格键（r_num9_full 截图）：一条细横线两端短竖起，约 17×5pt，线宽约 1.6pt，居中略偏下。估值。
+  private func drawSpaceBar(in bounds: CGRect) {
+    let width: CGFloat = 17
+    let height: CGFloat = 5
+    let lineWidth: CGFloat = 1.6
+    let midY = bounds.midY + 2
+    let path = UIBezierPath()
+    path.move(to: CGPoint(x: bounds.midX - width / 2, y: midY - height / 2))
+    path.addLine(to: CGPoint(x: bounds.midX - width / 2, y: midY + height / 2))
+    path.addLine(to: CGPoint(x: bounds.midX + width / 2, y: midY + height / 2))
+    path.addLine(to: CGPoint(x: bounds.midX + width / 2, y: midY - height / 2))
+    path.lineWidth = lineWidth
+    path.lineCapStyle = .round
+    path.lineJoinStyle = .round
+    primaryColor.setStroke()
+    path.stroke()
   }
 
   // MARK: - 中/英
@@ -177,7 +204,8 @@ enum DoubaoGlyphs {
       let petal = (side - gap) / 2
       let half = lineWidth / 2
       let big = petal / 2 - half
-      let small = max(petal * 0.1, 0.5)
+      // r2：朝向中心的内角更尖（几乎直角，只留 0.5pt 让描边转角不发虚）。
+      let small: CGFloat = 0.5
       for (col, row) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
         let origin = CGPoint(x: CGFloat(col) * (petal + gap), y: CGFloat(row) * (petal + gap))
         let rect = CGRect(origin: origin, size: CGSize(width: petal, height: petal)).insetBy(dx: half, dy: half)

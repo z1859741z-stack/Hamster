@@ -157,7 +157,16 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
   open func buttonImage(for action: KeyboardAction) -> UIImage? {
     // 液态玻璃（iOS 26 样式）：换行键和系统一样显示 ↵ 图标。
     if isLiquidGlassEnabled, case .primary = action { return UIImage(systemName: "return.left") }
-    return action.standardButtonImage(for: keyboardContext)
+    let image = action.standardButtonImage(for: keyboardContext)
+    // 豆包风格：⇧ / ⌫ 图标放大加粗（r2 对照 ref3：⇧ 约 21.6×18pt、⌫ 约 24×18pt @440pt，r1 默认 17pt 只有 18×15）。
+    if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, let image = image {
+      switch action {
+      case .shift: return image.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 20.5, weight: .medium)) ?? image
+      case .backspace: return image.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 21, weight: .medium)) ?? image
+      default: break
+      }
+    }
+    return image
   }
 
   /// The content scale factor to use for a certain action.
@@ -369,7 +378,12 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
   ///
   /// 用于特定操作的按钮文本（如果有）。
   open func buttonText(for action: KeyboardAction) -> String? {
-    action.standardButtonText(for: keyboardContext)
+    // 豆包风格数字九宫格：左下分类符号键显示「符号」（r_num9_full），不是「#+=」。
+    if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating,
+       keyboardContext.keyboardType.isNumberNineGrid, action == .keyboardType(.classifySymbolicOfLight) {
+      return "符号"
+    }
+    return action.standardButtonText(for: keyboardContext)
   }
 
   // MARK: - Callouts
@@ -497,12 +511,21 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
     return true
   }
 
+  /// 豆包风格：蓝色回车（发送/搜索/前往…）在输入框为空时显示为灰色不可用样式（仍可点按，交给宿主处理）。
+  func isDoubaoReturnDisabled(_ action: KeyboardAction) -> Bool {
+    guard isDoubaoStyleEnabled, keyboardContext.deviceType == .phone else { return false }
+    guard case .primary(let type) = action, !type.isSystemAction else { return false }
+    return !keyboardContext.textDocumentProxy.hasText
+  }
+
   /// 豆包风格按键底色（ref4 / ref3 取色，见 DoubaoStyle）。不适用时返回 nil。
   private func doubaoButtonBackgroundColor(for action: KeyboardAction, isPressed: Bool) -> UIColor? {
     guard isDoubaoStyleEnabled, action.buttonBackgroundColorForAllStates == nil else { return nil }
     let dark = keyboardContext.hasDarkColorScheme
     // 回车：输入框指定了动作（发送/搜索/前往/完成…）时蓝色；普通换行（.return）是灰色「换行」（ref3）。
     if case .primary(let type) = action, !type.isSystemAction {
+      // 输入框为空时发送/搜索等键变灰（App Store as3）；用 hasText 判断，不需要完全访问。
+      if isDoubaoReturnDisabled(action) { return DoubaoStyle.disabledReturnBackground(dark: dark) }
       return isPressed ? DoubaoStyle.returnBluePressed : DoubaoStyle.returnBlue
     }
     if isDoubaoLightKey(action) {
@@ -598,9 +621,9 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
     if action.isShortCommand {
       return 16
     }
-    // 豆包风格：「123」约 17pt，回车文字约 16pt（ref4 量得）。
+    // 豆包风格：「123」18pt（r2），其余切换键文字 17pt，回车文字约 16pt（ref4 量得）。
     if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone {
-      if case .keyboardType = action { return 17 }
+      if case .keyboardType = action { return buttonText(for: action) == "123" ? 18 : 17 }
       if action.isPrimaryAction { return 16 }
     }
     if let override = buttonFontSizePadOverride(for: action) { return override }
@@ -679,6 +702,11 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
   ///
   /// 用于特定操作的字体粗细。
   open func buttonFontWeight(for action: KeyboardAction) -> UIFont.Weight? {
+    // 豆包风格：字母键 Medium 字重（r2 对照 ref3 / as1 笔画粗细）。
+    if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, case .character(let char) = action,
+       char.count == 1, char.first?.isLetter == true, char.first?.isASCII == true {
+      return .medium
+    }
     switch action {
     case .backspace: return .regular
     case .character(let char): return char.isLowercased ? .light : nil
@@ -704,7 +732,9 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
   /// 用于特定操作的按键前景色。
   open func buttonForegroundColor(for action: KeyboardAction, isPressed: Bool) -> UIColor {
     if isDoubaoStyleEnabled, action.buttonForegroundColorForAllStates == nil {
-      if case .primary(let type) = action, !type.isSystemAction { return .white }
+      if case .primary(let type) = action, !type.isSystemAction {
+        return isDoubaoReturnDisabled(action) ? DoubaoStyle.disabledReturnText(dark: keyboardContext.hasDarkColorScheme) : .white
+      }
       return DoubaoStyle.keyForeground(dark: keyboardContext.hasDarkColorScheme)
     }
     return action.buttonForegroundColor(for: keyboardContext, isPressed: isPressed)

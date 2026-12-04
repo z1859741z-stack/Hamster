@@ -82,6 +82,18 @@ class SpaceContentView: NibLessView {
     DoubaoGlyphView(kind: .spaceWave, primaryColor: style.foregroundColor ?? .label, isDark: keyboardContext.hasDarkColorScheme)
   }()
 
+  /// 豆包风格数字九宫格：空格键显示「␣」图标、不显示文字（r_num9_full）。
+  private var isDoubaoSpaceBarApplicable: Bool {
+    keyboardContext.isDoubaoStyleEnabled
+      && keyboardContext.deviceType == .phone
+      && !keyboardContext.isKeyboardFloating
+      && keyboardContext.keyboardType.isNumberNineGrid
+  }
+
+  private lazy var spaceBarView: DoubaoGlyphView = {
+    DoubaoGlyphView(kind: .spaceBar, primaryColor: style.foregroundColor ?? .label, isDark: keyboardContext.hasDarkColorScheme)
+  }()
+
   /// 中文 26 键 + 中文模式显示声波、隐藏文字；英文（含中文键盘切到英文模式）显示 "space"。
   private func updateDoubaoWave() {
     guard isDoubaoWaveApplicable else { return }
@@ -111,6 +123,12 @@ class SpaceContentView: NibLessView {
   }
 
   func setupView() {
+    if isDoubaoSpaceBarApplicable {
+      addSubview(spaceBarView)
+      addSubview(textView)
+      textView.isHidden = true
+      return
+    }
     if isDoubaoWaveApplicable {
       addSubview(waveView)
       updateDoubaoWave()
@@ -143,9 +161,15 @@ class SpaceContentView: NibLessView {
     if waveView.superview != nil {
       waveView.frame = oldBounds
     }
+    if spaceBarView.superview != nil {
+      spaceBarView.frame = oldBounds
+    }
   }
 
   override func setupAppearance() {
+    if spaceBarView.superview != nil {
+      spaceBarView.update(primaryColor: style.foregroundColor ?? .label, isDark: keyboardContext.hasDarkColorScheme)
+    }
     if waveView.superview != nil {
       waveView.update(primaryColor: style.foregroundColor ?? .label, isDark: keyboardContext.hasDarkColorScheme)
     }

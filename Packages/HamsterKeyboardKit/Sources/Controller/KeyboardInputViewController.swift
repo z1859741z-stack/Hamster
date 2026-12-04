@@ -69,6 +69,8 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
   override open func viewDidAppear(_ animated: Bool) {
     super.viewDidAppear(animated)
     rebuildKeyboardIfReturnKeyTypeChanged()
+    lastDoubaoHasText = nil
+    refreshDoubaoReturnKeySoon()
 //    viewWillHandleDictationResult()
     #if DEBUG
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -82,7 +84,12 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
   /// 截图宿主在输入框里放「⟦doubao-shot:命令,命令…⟧」，键盘读到后删掉这串字，再切到对应状态，方便逐层截图。
   /// 命令：numeric（数字九宫格）、numeric26（26 键数字层）、symbol（分类符号）、symbol26（26 键符号层）、
   /// shift、caps、english、input:拼音（逐键送 RIME）、press:字母（让该键显示按下+气泡）。
+  /// 同一个键盘扩展进程里，截图命令正在执行的截止时间。viewDidAppear 有时连着来两次（深色时实测），
+  /// 两次都在 deleteBackward 生效前读到同一串命令，导致「nihao」被输入两遍；执行期间一律忽略后来的调用。
+  private static var doubaoShotBusyUntil = Date.distantPast
+
   private func applyDoubaoShotStateIfNeeded() {
+    guard Date() >= Self.doubaoShotBusyUntil else { return }
     guard let before = textDocumentProxy.documentContextBeforeInput,
           let start = before.range(of: "⟦doubao-shot:"),
           let end = before.range(of: "⟧", range: start.upperBound ..< before.endIndex) else { return }
@@ -96,6 +103,7 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
       }
       delay += part.hasPrefix("input:") ? 1.5 : 0.6
     }
+    Self.doubaoShotBusyUntil = Date().addingTimeInterval(delay + 2)
   }
 
   private func applyDoubaoShotCommand(_ part: String) {
@@ -546,6 +554,7 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
   override open func selectionDidChange(_ textInput: UITextInput?) {
     super.selectionDidChange(textInput)
     resetAutocomplete()
+    refreshDoubaoReturnKeySoon()
   }
 
   /// 当 Document 中的 text 即将发生变化时，通知输入委托。
@@ -579,7 +588,30 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
 
     // 换了输入框（returnKeyType 变了）时刷新回车键
     rebuildKeyboardIfReturnKeyTypeChanged()
+    refreshDoubaoReturnKeySoon()
   }
+
+  /// 豆包风格：输入框有无文字决定发送/搜索等蓝色回车键是否显示为灰色（App Store as3）。
+  /// 只用 textDocumentProxy.hasText，不需要完全访问。插入/删除后代理里的文字要等一拍才更新，所以放到下一轮主线程。
+  func refreshDoubaoReturnKeySoon() {
+    guard keyboardContext.isDoubaoStyleEnabled else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+      guard let self = self else { return }
+      let hasText = self.textDocumentProxy.hasText
+      guard hasText != self.lastDoubaoHasText else { return }
+      self.lastDoubaoHasText = hasText
+      func walk(_ view: UIView) {
+        if let button = view as? KeyboardButton {
+          if case .primary = button.item.action { button.refreshButtonStyle() }
+          return
+        }
+        view.subviews.forEach(walk)
+      }
+      walk(self.view)
+    }
+  }
+
+  private var lastDoubaoHasText: Bool?
 
   // MARK: - Implementations KeyboardController
 
@@ -1230,6 +1262,7 @@ private extension KeyboardInputViewController {
     } else {
       textDocumentProxy.insertText(text)
     }
+    refreshDoubaoReturnKeySoon()
 
     // 检测是否需要返回主键盘
     let returnToPrimaryKeyboard = keyboardContext.returnToPrimaryKeyboardOfSymbols(key: insertText)

@@ -76,6 +76,12 @@ enum DoubaoStyle {
   static func preferredCandidateText(dark: Bool) -> UIColor { dark ? rgb(120, 160, 255) : returnBlue }
   static func preferredCandidateBackground(dark: Bool) -> UIColor { dark ? darkKey : .white }
 
+  // MARK: - 回车键（输入框为空时变灰，App Store as3 取色）
+
+  /// 输入框为空：底色同功能键（as3 189,194,200 ≈ 功能键 #BEC1C6），文字灰（as3 字最深处约 123,126,131，取 125,128,133）；深色为估值。
+  static func disabledReturnBackground(dark: Bool) -> UIColor { dark ? darkFunctionKey : lightFunctionKey }
+  static func disabledReturnText(dark: Bool) -> UIColor { dark ? rgb(140, 140, 140) : rgb(125, 128, 133) }
+
   static func phoneticText(dark: Bool) -> UIColor { dark ? rgb(190, 190, 190) : rgb(110, 110, 110) }
 
   // MARK: - 按下气泡（无尖角的圆角矩形浮在按键正上方；豆包设置页「上滑输入」示意图量得）
@@ -107,16 +113,21 @@ enum DoubaoMetrics {
 
   static func rowHeight(width: CGFloat) -> CGFloat { (width * rowHeightRatio * 2).rounded() / 2 }
   static func verticalInset(width: CGFloat) -> CGFloat { ((width * (rowHeightRatio - keyHeightRatio)) / 2 * 4).rounded() / 4 }
-  static func horizontalInset(width: CGFloat) -> CGFloat { ((width * horizontalGapRatio) / 2 * 4).rounded() / 4 }
+  /// 按键横向内边距：r2 按 ref3 键宽/节距 0.85 对照模拟器同口径实测，440pt 取 3.5pt（≈ 0.008W，按 0.25pt 取整）。
+  /// 只缩小按键的可见底板，KeyboardButton 本身仍铺满整个节距，触控热区覆盖键缝。
+  static let horizontalInsetRatio: CGFloat = 3.5 / 440
+  static func horizontalInset(width: CGFloat) -> CGFloat { ((width * horizontalInsetRatio) * 4).rounded() / 4 }
   static func cornerRadius(width: CGFloat) -> CGFloat { ((width * cornerRadiusRatio) * 2).rounded() / 2 }
 
   // 工具栏（App Store as1：以按键节距 0.1W 为尺）
   /// 圆钮直径 = 胶囊高 ≈ 0.0867W（440pt ≈ 38pt）。
   static func toolbarButtonDiameter(width: CGFloat) -> CGFloat { (width * 0.0867).rounded() }
-  /// 胶囊宽 ≈ 0.2705W（≈ 119pt）。
-  static func toolbarPillWidth(width: CGFloat) -> CGFloat { (width * 0.2705).rounded() }
-  /// 圆钮左边距 ≈ 0.0357W（≈ 15.5pt，即 Q 键左缘再往右 0.0287W）。
-  static func toolbarSideMargin(width: CGFloat) -> CGFloat { (width * 0.0357 * 2).rounded() / 2 }
-  /// 圆钮与胶囊间距 ≈ 0.043W（≈ 19pt）。
-  static func toolbarSpacing(width: CGFloat) -> CGFloat { (width * 0.043).rounded() }
+  /// 胶囊宽 ≈ 0.285W（440pt ≈ 125pt；r2 对照 App Store as1 重量）。
+  static func toolbarPillWidth(width: CGFloat) -> CGFloat { (width * 0.285).rounded() }
+  /// 圆钮左边距 = 按键横向内边距 + 0.0236W（即 Q 键左缘再往右 0.0236W；440pt ≈ 13.9pt）。
+  static func toolbarSideMargin(width: CGFloat) -> CGFloat { ((horizontalInset(width: width) + width * 0.0236) * 2).rounded() / 2 }
+  /// 圆钮与胶囊间距 ≈ 0.030W（440pt ≈ 13pt）。
+  static func toolbarSpacing(width: CGFloat) -> CGFloat { (width * 0.030).rounded() }
+  /// 工具栏按钮整体相对工具栏中线下移（r2 量得 2pt）。
+  static let toolbarButtonDownShift: CGFloat = 2
 }

@@ -73,7 +73,7 @@ class KeyboardToolbarView: NibLessView {
   lazy var doubaoMenuButton: UIButton = {
     let button = UIButton(type: .custom)
     button.translatesAutoresizingMaskIntoConstraints = false
-    button.setImage(DoubaoGlyphs.fourPetalImage(side: (doubaoButtonDiameter * 0.49).rounded(), lineWidth: 1.6), for: .normal)
+    button.setImage(DoubaoGlyphs.fourPetalImage(side: (doubaoButtonDiameter * 0.49).rounded(), lineWidth: 2), for: .normal)
     button.layer.cornerRadius = doubaoButtonDiameter / 2
     button.accessibilityLabel = "仓输入法设置"
     button.addTarget(self, action: #selector(doubaoButtonTouchDown(_:)), for: .touchDown)
@@ -108,7 +108,7 @@ class KeyboardToolbarView: NibLessView {
   }()
 
   lazy var doubaoMicImageView: UIImageView = {
-    let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
+    let config = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
     let view = UIImageView(image: UIImage(systemName: "mic", withConfiguration: config))
     view.contentMode = .center
     return view
@@ -117,7 +117,7 @@ class KeyboardToolbarView: NibLessView {
   lazy var doubaoVoiceLabel: UILabel = {
     let label = UILabel(frame: .zero)
     label.text = "点击说话"
-    label.font = UIFont.systemFont(ofSize: 16, weight: .regular)
+    label.font = UIFont.systemFont(ofSize: 17, weight: .regular)
     return label
   }()
 
@@ -229,9 +229,10 @@ class KeyboardToolbarView: NibLessView {
     ]
 
     if isDoubaoToolbar {
-      // App Store as1：圆钮直径 ≈ 0.0867W、左边距 ≈ 0.0357W、与胶囊间距 ≈ 0.043W、胶囊宽 ≈ 0.27W；按钮中心在工具栏正中略偏上（0.49）。
+      // App Store as1（r2 重量）：圆钮直径 ≈ 0.0867W、左边距 = 按键内边距 + 0.0236W、与胶囊间距 ≈ 0.030W、胶囊宽 ≈ 0.285W；
+      // 按钮整体比工具栏中线低 2pt（竖屏）。
       let d = doubaoButtonDiameter
-      let centerOffset: CGFloat = keyboardContext.interfaceOrientation.isLandscape ? 0 : -0.5
+      let centerOffset: CGFloat = keyboardContext.interfaceOrientation.isLandscape ? 0 : DoubaoMetrics.toolbarButtonDownShift
       constraints.append(contentsOf: [
         doubaoMenuButton.leadingAnchor.constraint(equalTo: commonFunctionBar.leadingAnchor, constant: DoubaoMetrics.toolbarSideMargin(width: doubaoWidth)),
         doubaoMenuButton.centerYAnchor.constraint(equalTo: commonFunctionBar.centerYAnchor, constant: centerOffset),

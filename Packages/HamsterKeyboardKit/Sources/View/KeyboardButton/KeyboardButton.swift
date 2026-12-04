@@ -307,6 +307,17 @@ public class KeyboardButton: UIControl {
     }
   }
 
+  /// 重新向外观取一次样式并应用（豆包风格回车键随输入框有无文字变灰/变蓝时用）。
+  func refreshButtonStyle() {
+    let newNormal = getButtonStyle(isPressed: false)
+    guard newNormal != normalButtonStyle else { return }
+    normalButtonStyle = newNormal
+    pressedButtonStyle = getButtonStyle(isPressed: true)
+    let style = isHighlighted ? pressedButtonStyle : normalButtonStyle
+    buttonContentView.setStyle(style)
+    buttonContentView.backgroundColor = style.backgroundColor
+  }
+
   func getButtonStyle(isPressed: Bool) -> KeyboardButtonStyle {
     if keyboardContext.keyboardType.isCustom, let key = item.key {
       return appearance.buttonStyle(for: key, isPressed: isPressed)

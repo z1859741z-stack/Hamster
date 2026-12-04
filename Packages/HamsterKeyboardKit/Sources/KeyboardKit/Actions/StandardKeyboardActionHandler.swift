@@ -124,6 +124,10 @@ open class StandardKeyboardActionHandler: NSObject, KeyboardActionHandler {
     // tryRemoveAutocompleteInsertedSpace(before: gesture, on: action)
     // tryApplyAutocompleteSuggestion(before: gesture, on: action)
     gestureAction(keyboardController)
+    // 豆包风格：按键改了输入框文字后，刷新回车键可用/灰色样式。
+    if gesture == .release || gesture == .repeatPress {
+      (keyboardController as? KeyboardInputViewController)?.refreshDoubaoReturnKeySoon()
+    }
     // tryReinsertAutocompleteRemovedSpace(after: gesture, on: action)
     // tryEndSentence(after: gesture, on: action)
     tryChangeKeyboardType(after: gesture, on: action)
@@ -148,6 +152,10 @@ open class StandardKeyboardActionHandler: NSObject, KeyboardActionHandler {
     // tryRemoveAutocompleteInsertedSpace(before: gesture, on: action)
     // tryApplyAutocompleteSuggestion(before: gesture, on: action)
     gestureAction(keyboardController)
+    // 豆包风格：按键改了输入框文字后，刷新回车键可用/灰色样式。
+    if gesture == .release || gesture == .repeatPress {
+      (keyboardController as? KeyboardInputViewController)?.refreshDoubaoReturnKeySoon()
+    }
     // tryReinsertAutocompleteRemovedSpace(after: gesture, on: action)
     // tryEndSentence(after: gesture, on: action)
     tryChangeKeyboardType(after: gesture, on: action)
