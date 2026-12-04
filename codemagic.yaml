@@ -1,0 +1,48 @@
+# ScrollStitch 未签名 IPA（Codemagic）。上游 autumncry/ScrollStitch 26b8ef4；不签名、不发布。
+workflows:
+  scrollstitch-unsigned:
+    name: ScrollStitch unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: 26.6
+    scripts:
+      - name: Xcode + XcodeGen
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen --version
+      - name: Generate project
+        script: |
+          set -euo pipefail
+          xcodegen generate
+      - name: Archive (no signing)
+        script: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project ScrollStitch.xcodeproj \
+            -scheme ScrollStitch \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/ScrollStitch.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            | tail -n 200
+          test -d "$CM_BUILD_DIR/build/ScrollStitch.xcarchive/Products/Applications/ScrollStitch.app"
+      - name: Package unsigned IPA
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/build"
+          rm -rf Payload && mkdir Payload
+          cp -R ScrollStitch.xcarchive/Products/Applications/ScrollStitch.app Payload/
+          APP=Payload/ScrollStitch.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $APP/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' $APP/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' $APP/Info.plist
+          ls $APP/Frameworks
+          lipo -info $APP/ScrollStitch
+          zip -qry ScrollStitch-unsigned.ipa Payload
+          shasum -a 256 ScrollStitch-unsigned.ipa | tee ScrollStitch-unsigned.ipa.sha256
+    artifacts:
+      - build/ScrollStitch-unsigned.ipa
+      - build/ScrollStitch-unsigned.ipa.sha256
