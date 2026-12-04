@@ -189,6 +189,8 @@ shot "18-dark-shift.png"           dark  default "$(T shift)"
 # 输入框有文字：发送键应是蓝色（空输入框时为灰色，App Store as3）
 shot "19-light-hastext-send.png"   light send "你好"
 shot "20-dark-hastext-send.png"    dark  send "你好"
+# r3：与真机参考同口径（浅色、普通「换行」回车）
+shot "21-light-letters-default.png" light default
 xcrun simctl ui "$udid" appearance light || true
 
 # 键盘扩展的日志（排查键盘没出来时用）
