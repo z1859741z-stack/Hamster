@@ -158,8 +158,8 @@ final class DoubaoGlyphView: UIView {
     let radius = min(w, h) * 0.07
 
     let topRight = UIBezierPath()
-    let trStart = CGPoint(x: w * 0.56, y: h * 0.315)
-    let trCorner = CGPoint(x: w * 0.735, y: h * 0.315)
+    let trStart = CGPoint(x: w * 0.56, y: h * 0.335)
+    let trCorner = CGPoint(x: w * 0.735, y: h * 0.335)
     let trEnd = CGPoint(x: w * 0.735, y: h * 0.45)
     topRight.move(to: trStart)
     topRight.addLine(to: CGPoint(x: trCorner.x - radius, y: trCorner.y))
@@ -226,6 +226,40 @@ enum DoubaoGlyphs {
   /// 删除键图标（代码自绘，template 图）：左侧尖头的圆角五边形 + 中间 ×。
   /// r2 按 iOS 真机 ref3 / App Store as1 量得整体约 24.2×18pt（SF delete.left 是 22.3×19，比例对不上），线宽约 1.9pt。
   static let cachedDeleteImage: UIImage = deleteImage()
+
+  /// 「点击说话」里的麦克风（代码自绘，template 图）：胶囊 + U 形托 + 短立杆。
+  /// r2 按 App Store as1 量得约 16.1×20.3pt（SF mic 18pt 只有 12.7×18.7，偏窄偏矮），线宽约 1.6pt。
+  static func micImage(width: CGFloat = 16.2, height: CGFloat = 20.4, lineWidth: CGFloat = 1.6) -> UIImage {
+    let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height))
+    let image = renderer.image { context in
+      let cg = context.cgContext
+      cg.setStrokeColor(UIColor.black.cgColor)
+      cg.setLineWidth(lineWidth)
+      cg.setLineCap(.round)
+      cg.setLineJoin(.round)
+      let half = lineWidth / 2
+      let midX = width / 2
+      // 胶囊
+      let capsuleWidth = width * 0.5
+      let capsule = CGRect(x: midX - capsuleWidth / 2, y: half, width: capsuleWidth, height: height * 0.6)
+      cg.addPath(UIBezierPath(roundedRect: capsule, cornerRadius: capsuleWidth / 2).cgPath)
+      cg.strokePath()
+      // U 形托：两侧从胶囊中部高度开始，底部半圆
+      let uTop = height * 0.4
+      let uRadius = width / 2 - half
+      let uCenterY = height * 0.78 - uRadius
+      cg.move(to: CGPoint(x: half, y: uTop))
+      cg.addLine(to: CGPoint(x: half, y: uCenterY))
+      cg.addArc(center: CGPoint(x: midX, y: uCenterY), radius: uRadius, startAngle: .pi, endAngle: 0, clockwise: true)
+      cg.addLine(to: CGPoint(x: width - half, y: uTop))
+      cg.strokePath()
+      // 立杆
+      cg.move(to: CGPoint(x: midX, y: uCenterY + uRadius))
+      cg.addLine(to: CGPoint(x: midX, y: height - half))
+      cg.strokePath()
+    }
+    return image.withRenderingMode(.alwaysTemplate)
+  }
 
   static func deleteImage(width: CGFloat = 24.2, height: CGFloat = 18, lineWidth: CGFloat = 1.9) -> UIImage {
     let size = CGSize(width: width, height: height)

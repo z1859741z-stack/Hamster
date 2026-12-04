@@ -92,7 +92,7 @@ class KeyboardToolbarView: NibLessView {
     let stack = UIStackView(arrangedSubviews: [doubaoMicImageView, doubaoVoiceLabel])
     stack.axis = .horizontal
     stack.alignment = .center
-    stack.spacing = 1.5
+    stack.spacing = 5
     stack.isUserInteractionEnabled = false
     stack.translatesAutoresizingMaskIntoConstraints = false
     control.addSubview(stack)
@@ -108,9 +108,8 @@ class KeyboardToolbarView: NibLessView {
   }()
 
   lazy var doubaoMicImageView: UIImageView = {
-    // 18pt；r2 实测 semibold 笔画比 as1 重约 20%，改 regular。
-    let config = UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)
-    let view = UIImageView(image: UIImage(systemName: "mic", withConfiguration: config))
+    // r2 实测 SF mic（18pt）比 as1 窄 3.4pt、矮 1.6pt、笔画偏重，改用代码自绘 16.2×20.4pt。
+    let view = UIImageView(image: DoubaoGlyphs.micImage())
     view.contentMode = .center
     return view
   }()
