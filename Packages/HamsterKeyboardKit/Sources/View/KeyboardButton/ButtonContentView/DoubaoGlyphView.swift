@@ -296,7 +296,7 @@ enum DoubaoGlyphs {
 
   /// 工具栏右侧「∨」收起键盘图标（代码自绘，template 图）：r3 真机约 13.5×7.5pt，线宽约 1.6pt。
   /// 图上方留 1.4pt 透明，居中放进圆钮后 ∨ 比圆心低 0.7pt。
-  static func chevronDownImage(width: CGFloat = 13.5, height: CGFloat = 7.5, lineWidth: CGFloat = 1.6, topPadding: CGFloat = 1.4) -> UIImage {
+  static func chevronDownImage(width: CGFloat = 13.5, height: CGFloat = 7.5, lineWidth: CGFloat = 1.6, topPadding: CGFloat = 1.4, pointingUp: Bool = false) -> UIImage {
     let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height + topPadding))
     let image = renderer.image { context in
       let cg = context.cgContext
@@ -305,9 +305,10 @@ enum DoubaoGlyphs {
       cg.setLineCap(.round)
       cg.setLineJoin(.round)
       let half = lineWidth / 2
-      cg.move(to: CGPoint(x: half, y: topPadding + half))
-      cg.addLine(to: CGPoint(x: width / 2, y: topPadding + height - half))
-      cg.addLine(to: CGPoint(x: width - half, y: topPadding + half))
+      let top = topPadding + half, bottom = topPadding + height - half
+      cg.move(to: CGPoint(x: half, y: pointingUp ? bottom : top))
+      cg.addLine(to: CGPoint(x: width / 2, y: pointingUp ? top : bottom))
+      cg.addLine(to: CGPoint(x: width - half, y: pointingUp ? bottom : top))
       cg.strokePath()
     }
     return image.withRenderingMode(.alwaysTemplate)

@@ -316,6 +316,9 @@ class KeyboardToolbarView: NibLessView {
           // Debug
           // self.phoneticArea.text = inputKeys + " | " + self.rimeContext.t9UserInputKey
           candidateBarView.phoneticLabel.text = self.rimeContext.t9UserInputKey
+        } else if self.isDoubaoToolbar {
+          // 豆包（r4 真机）：拼音预编辑用单引号分隔音节「w'z'r'y」，RIME 的空格分隔换成 '。
+          candidateBarView.phoneticLabel.text = $0.replacingOccurrences(of: " ", with: "'")
         } else {
           candidateBarView.phoneticLabel.text = $0
         }

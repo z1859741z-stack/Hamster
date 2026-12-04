@@ -271,8 +271,8 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
       // yaml 默认 18 视为“没改过”，用豆包的 20；用户改成别的值时尊重用户。
       let size: CGFloat = (configuredSize == nil || configuredSize == 18) ? DoubaoStyle.candidateFontSize : CGFloat(configuredSize!)
       var style = CandidateBarStyle(
-        phoneticTextColor: DoubaoStyle.phoneticText(dark: dark),
-        phoneticTextFont: UIFont.systemFont(ofSize: 13),
+        phoneticTextColor: DoubaoStyle.preeditText(dark: dark),
+        phoneticTextFont: UIFont.systemFont(ofSize: DoubaoCandidateMetrics.preeditFontSize),
         preferredCandidateTextColor: DoubaoStyle.preferredCandidateText(dark: dark),
         preferredCandidateCommentTextColor: DoubaoStyle.preferredCandidateText(dark: dark),
         preferredCandidateBackgroundColor: DoubaoStyle.preferredCandidateBackground(dark: dark),
@@ -288,7 +288,7 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
         toolbarButtonPressedBackgroundColor: DoubaoStyle.toolbarButtonPressedBackground(dark: dark)
       )
       style.preferredCandidateTextFont = UIFont.systemFont(ofSize: size + (DoubaoStyle.preferredCandidateFontSize - DoubaoStyle.candidateFontSize))
-      style.preferredCandidateCornerRadius = 8
+      style.preferredCandidateCornerRadius = DoubaoCandidateMetrics.cornerRadius
       return style
     }
 

@@ -92,6 +92,17 @@ public class CandidateWordsCollectionView: UICollectionView {
     }
   }
 
+  /// 豆包风格 cell 的底部留白取决于自身高度，高度一变就重新布局。
+  private var lastLayoutHeight: CGFloat = 0
+
+  override public func layoutSubviews() {
+    if bounds.height != lastLayoutHeight {
+      lastLayoutHeight = bounds.height
+      collectionViewLayout.invalidateLayout()
+    }
+    super.layoutSubviews()
+  }
+
   func setupStyle(_ style: CandidateBarStyle) {
     self.style = style
     self.reloadData()
@@ -206,7 +217,21 @@ extension CandidateWordsCollectionView: UICollectionViewDelegate {
 // MAKE: - UICollectionViewDelegateFlowLayout
 
 extension CandidateWordsCollectionView: UICollectionViewDelegateFlowLayout {
+  /// 豆包风格横向候选（r4 真机几何，见 DoubaoCandidateMetrics）：只管收起状态，展开后沿用原布局。
+  private var usesDoubaoCollapsedLayout: Bool {
+    keyboardContext.isDoubaoStyleEnabled && keyboardContext.deviceType == .phone && !keyboardContext.isKeyboardFloating
+      && !keyboardContext.enableEmbeddedInputMode && candidatesViewState.isCollapse()
+  }
+
+  private var doubaoCellHeight: CGFloat {
+    DoubaoCandidateMetrics.cellHeight * DoubaoCandidateMetrics.verticalScale(toolbarHeight: keyboardContext.heightOfToolbar, portraitWidth: keyboardContext.doubaoPortraitWidth)
+  }
+
   public func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, insetForSectionAt section: Int) -> UIEdgeInsets {
+    if usesDoubaoCollapsedLayout {
+      // 候选区顶即 cell 顶；下方余量全放进底部留白，cell 不再被垂直居中。
+      return UIEdgeInsets(top: 0, left: 0, bottom: max(0, bounds.height - doubaoCellHeight), right: 0)
+    }
     // 上留白 1pt：候选区 25pt = 留白 1pt + cell 24pt，正好放下；旧值 6pt 是 50pt 工具栏时代的，40pt 下会把 cell 顶出底边 4pt
     return UIEdgeInsets(top: 1, left: 0, bottom: 0, right: 0)
   }
@@ -229,6 +254,9 @@ extension CandidateWordsCollectionView: UICollectionViewDelegateFlowLayout {
     if isVerticalLayout {
       return 1
     }
+    if usesDoubaoCollapsedLayout {
+      return DoubaoCandidateMetrics.interitemSpacing * keyboardContext.doubaoPortraitWidth / 440
+    }
     return 5
   }
 
@@ -245,7 +273,9 @@ extension CandidateWordsCollectionView: UICollectionViewDelegateFlowLayout {
     let showIndex = toolbarConfig?.displayIndexOfCandidateWord ?? false
 
     // 为 cell 内容增加左右间距, 对应 cell 的 leading, trailing 的约束
-    let intrinsicHorizontalMargin: CGFloat = 14
+    let intrinsicHorizontalMargin: CGFloat = usesDoubaoCollapsedLayout
+      ? DoubaoCandidateMetrics.cellHorizontalPadding * keyboardContext.doubaoPortraitWidth / 440
+      : 14
 
     // 60 为下拉状态按钮宽度, 220 是 横屏时需要减去全面屏两侧的宽度(注意：这里忽略的非全面屏)
     let maxWidth: CGFloat = UIScreen.main.bounds.width - ((self.window?.screen.interfaceOrientation == .portrait) ? 60 : 220)
@@ -265,7 +295,7 @@ extension CandidateWordsCollectionView: UICollectionViewDelegateFlowLayout {
     return CGSize(
       // 垂直布局下，cell 宽度不能大于屏幕宽度
       width: isVerticalLayout ? min(width, maxWidth) : width,
-      height: heightOfToolbar
+      height: usesDoubaoCollapsedLayout ? doubaoCellHeight : heightOfToolbar
     )
   }
 }

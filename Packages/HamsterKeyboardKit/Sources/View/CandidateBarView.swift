@@ -117,6 +117,65 @@ public class CandidateBarView: NibLessView {
     keyboardContext.isDoubaoStyleEnabled && keyboardContext.deviceType == .phone && !keyboardContext.isKeyboardFloating && keyboardContext.swipePaging
   }
 
+  /// 豆包风格候选栏（r4 真机几何，见 DoubaoCandidateMetrics）：非内嵌模式才用，内嵌模式沿用旧布局。
+  private var usesDoubaoLayout: Bool {
+    isDoubaoCandidateBar && !keyboardContext.enableEmbeddedInputMode
+  }
+
+  /// 豆包风格：候选区与「∨」之间的细竖线（r4 真机 x≈832px）。
+  lazy var doubaoSeparator: UIView = {
+    let view = UIView(frame: .zero)
+    view.translatesAutoresizingMaskIntoConstraints = false
+    view.isUserInteractionEnabled = false
+    return view
+  }()
+
+  /// 豆包风格几何约束：屏幕方向 / 工具栏高度变化时在 layoutSubviews 里按当前尺寸更新常量。
+  private var doubaoPreeditLeading: NSLayoutConstraint?
+  private var doubaoPreeditBaseline: NSLayoutConstraint?
+  private var doubaoCandidatesTop: NSLayoutConstraint?
+  private var doubaoCandidatesLeading: NSLayoutConstraint?
+  private var doubaoSeparatorCenterX: NSLayoutConstraint?
+  private var doubaoSeparatorCenterY: NSLayoutConstraint?
+  private var doubaoSeparatorHeight: NSLayoutConstraint?
+  private var doubaoChevronCenterX: NSLayoutConstraint?
+  private var doubaoChevronCenterY: NSLayoutConstraint?
+
+  /// 横向等比系数（竖屏屏宽 / 440）与竖向等比系数（横屏工具栏变矮时再压缩）。
+  private var doubaoHorizontalScale: CGFloat { keyboardContext.doubaoPortraitWidth / 440 }
+  private var doubaoVerticalScale: CGFloat {
+    DoubaoCandidateMetrics.verticalScale(toolbarHeight: keyboardContext.heightOfToolbar, portraitWidth: keyboardContext.doubaoPortraitWidth)
+  }
+
+  private func updateDoubaoConstraints() {
+    guard usesDoubaoLayout else { return }
+    let h = doubaoHorizontalScale, v = doubaoVerticalScale
+    typealias M = DoubaoCandidateMetrics
+    doubaoPreeditLeading?.constant = M.preeditLeading * h
+    doubaoPreeditBaseline?.constant = M.preeditBaseline * v
+    doubaoCandidatesTop?.constant = M.cellTop * v
+    doubaoCandidatesLeading?.constant = M.leading * h
+    doubaoSeparatorCenterX?.constant = -M.separatorTrailing * h
+    doubaoSeparatorCenterY?.constant = M.separatorCenterY * v
+    doubaoSeparatorHeight?.constant = M.separatorHeight * v
+    // stateImageView 在 controlStateView 里从 x=1 开始（左边留给旧竖线），图像中心比容器中心偏右 0.5pt，这里补回。
+    doubaoChevronCenterX?.constant = -M.chevronTrailing * h - 0.5
+    doubaoChevronCenterY?.constant = M.chevronCenterY * v
+  }
+
+  private var lastDoubaoState: State = .collapse
+
+  override public func layoutSubviews() {
+    updateDoubaoConstraints()
+    // 候选为空时集合视图会直接把状态改回收起，这里让「∨」与细竖线跟上当前状态。
+    if usesDoubaoLayout, keyboardContext.candidatesViewState != lastDoubaoState {
+      lastDoubaoState = keyboardContext.candidatesViewState
+      stateImageView.image = stateImage(lastDoubaoState)
+      doubaoSeparator.isHidden = !lastDoubaoState.isCollapse()
+    }
+    super.layoutSubviews()
+  }
+
   /// 豆包风格「×」：清空当前输入（与「重输」同一动作）。
   lazy var clearInputButton: UIButton = {
     let button = UIButton(type: .system)
@@ -185,6 +244,9 @@ public class CandidateBarView: NibLessView {
       if isDoubaoCandidateBar {
         verticalLine.isHidden = true
       }
+      if usesDoubaoLayout {
+        addSubview(doubaoSeparator)
+      }
     } else {
       addSubview(candidatesPagingArea)
     }
@@ -219,6 +281,47 @@ public class CandidateBarView: NibLessView {
           candidatesView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -buttonInsets.right)
         ])
       }
+    } else if usesDoubaoLayout {
+      // r4 真机：拼音行按基线定位；候选 cell 顶 24.7pt、高 32pt；候选区在细竖线左 1pt 截止，不压线；「∨」按中心定位。
+      let preeditLeading = phoneticLabel.leadingAnchor.constraint(equalTo: leadingAnchor)
+      let preeditBaseline = phoneticLabel.firstBaselineAnchor.constraint(equalTo: topAnchor)
+      let candidatesTop = candidatesView.topAnchor.constraint(equalTo: topAnchor)
+      let candidatesLeading = candidatesView.leadingAnchor.constraint(equalTo: leadingAnchor)
+      let separatorCenterX = doubaoSeparator.centerXAnchor.constraint(equalTo: trailingAnchor)
+      let separatorCenterY = doubaoSeparator.centerYAnchor.constraint(equalTo: topAnchor)
+      let separatorHeight = doubaoSeparator.heightAnchor.constraint(equalToConstant: 18)
+      let chevronCenterX = controlStateView.centerXAnchor.constraint(equalTo: trailingAnchor)
+      let chevronCenterY = controlStateView.centerYAnchor.constraint(equalTo: topAnchor)
+      doubaoPreeditLeading = preeditLeading
+      doubaoPreeditBaseline = preeditBaseline
+      doubaoCandidatesTop = candidatesTop
+      doubaoCandidatesLeading = candidatesLeading
+      doubaoSeparatorCenterX = separatorCenterX
+      doubaoSeparatorCenterY = separatorCenterY
+      doubaoSeparatorHeight = separatorHeight
+      doubaoChevronCenterX = chevronCenterX
+      doubaoChevronCenterY = chevronCenterY
+      NSLayoutConstraint.activate([
+        preeditLeading,
+        preeditBaseline,
+        phoneticLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+
+        candidatesTop,
+        candidatesLeading,
+        candidatesView.bottomAnchor.constraint(equalTo: bottomAnchor),
+        candidatesView.trailingAnchor.constraint(equalTo: doubaoSeparator.leadingAnchor, constant: -1),
+
+        separatorCenterX,
+        separatorCenterY,
+        separatorHeight,
+        doubaoSeparator.widthAnchor.constraint(equalToConstant: 1),
+
+        chevronCenterX,
+        chevronCenterY,
+        controlStateView.widthAnchor.constraint(equalToConstant: 40),
+        controlStateView.heightAnchor.constraint(equalToConstant: 40),
+      ])
+      updateDoubaoConstraints()
     } else {
       if keyboardContext.swipePaging {
         NSLayoutConstraint.activate([
@@ -260,6 +363,13 @@ public class CandidateBarView: NibLessView {
     if isDoubaoCandidateBar {
       clearInputButton.tintColor = style.candidateTextColor
     }
+    if usesDoubaoLayout {
+      let dark = keyboardContext.hasDarkColorScheme
+      stateImageView.tintColor = DoubaoStyle.candidateChevron(dark: dark)
+      doubaoSeparator.backgroundColor = DoubaoStyle.candidateSeparator(dark: dark)
+      // 豆包：拼音行不缩字号（「w'z'r'y」16pt），只在极长时才缩。
+      phoneticLabel.minimumScaleFactor = 0.7
+    }
 
     if keyboardContext.swipePaging {
       candidatesArea.setupStyle(style)
@@ -277,12 +387,19 @@ public class CandidateBarView: NibLessView {
     let state: State = keyboardContext.candidatesViewState.isCollapse() ? .expand : .collapse
     stateImageView.image = stateImage(state)
     verticalLine.isHidden = state == .expand || isDoubaoCandidateBar
+    if usesDoubaoLayout { doubaoSeparator.isHidden = state == .expand }
 
     keyboardContext.candidatesViewState = state
   }
 
   // 状态图片
   func stateImage(_ state: State) -> UIImage? {
+    if usesDoubaoLayout {
+      // r4 真机「∨」：墨迹 15.4×8.4pt、线宽 1.6pt（代码自绘）；展开后为「∧」。
+      typealias M = DoubaoCandidateMetrics
+      let s = keyboardContext.doubaoPortraitWidth / 440
+      return DoubaoGlyphs.chevronDownImage(width: M.chevronWidth * s, height: M.chevronHeight * s, lineWidth: M.chevronLineWidth, topPadding: 0, pointingUp: state != .collapse)
+    }
     let config = UIImage.SymbolConfiguration(pointSize: 20, weight: .regular, scale: .default)
     return state == .collapse
       ? UIImage(systemName: "chevron.down", withConfiguration: config)

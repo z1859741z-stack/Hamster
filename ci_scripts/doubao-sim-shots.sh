@@ -155,6 +155,8 @@ sleep 5
 shot() {
   # shot 文件名 外观 回车类型 [宿主输入框预填文字] [横竖屏]
   local name="$1" appearance="$2" returnKey="$3" text="${4:-}" orientation="${5:-portrait}"
+  # DOUBAO_SHOTS_ONLY=正则：只截文件名匹配的几张（手动 API 触发时省时间）
+  if [ -n "${DOUBAO_SHOTS_ONLY:-}" ] && ! [[ "$name" =~ $DOUBAO_SHOTS_ONLY ]]; then return 0; fi
   xcrun simctl ui "$udid" appearance "$appearance" || true
   sleep 2
   local extra=()
@@ -191,6 +193,9 @@ shot "19-light-hastext-send.png"   light send "你好"
 shot "20-dark-hastext-send.png"    dark  send "你好"
 # r3：与真机参考同口径（浅色、普通「换行」回车）
 shot "21-light-letters-default.png" light default
+# r4：输入拼音 wzry（与真机 IMG_1394/1395 同口径：普通「换行」回车、备忘录式非安全输入框）
+shot "22-light-wzry.png"           light default "$(T input:wzry)"
+shot "23-dark-wzry.png"            dark  default "$(T input:wzry)"
 xcrun simctl ui "$udid" appearance light || true
 
 # 键盘扩展的日志（排查键盘没出来时用）

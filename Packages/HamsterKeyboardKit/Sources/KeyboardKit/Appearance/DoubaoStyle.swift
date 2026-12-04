@@ -77,8 +77,16 @@ enum DoubaoStyle {
   static let candidateFontSize: CGFloat = 20
   static let preferredCandidateFontSize: CGFloat = 20
   static func candidateText(dark: Bool) -> UIColor { dark ? .white : .black }
-  static func preferredCandidateText(dark: Bool) -> UIColor { dark ? rgb(120, 160, 255) : returnBlue }
-  static func preferredCandidateBackground(dark: Bool) -> UIColor { dark ? darkKey : .white }
+  /// r4 真机（IMG_1394/1395，输入 wzry）：浅色首选 = 白色圆角底 + 蓝字（字芯取色 86,130,228，比 3.2.2 的 #477EFF 同机显示略偏青，
+  /// 按偏差反推设 66,133,255）；深色首选 = 实心蓝底 69,111,209 + 白字（3.2.2 误为灰底蓝字）。
+  static func preferredCandidateText(dark: Bool) -> UIColor { dark ? .white : rgb(66, 133, 255) }
+  static func preferredCandidateBackground(dark: Bool) -> UIColor { dark ? rgb(69, 111, 209) : .white }
+  /// 拼音预编辑行「w'z'r'y」：r4 真机为主文字色（浅色纯黑、深色纯白）。
+  static func preeditText(dark: Bool) -> UIColor { dark ? .white : .black }
+  /// 候选区与「∨」之间的细竖线：r4 真机线芯浅色 198（底 226）、深色 71（底 32），宽约 2.1px = 1pt。
+  static func candidateSeparator(dark: Bool) -> UIColor { dark ? rgb(71, 71, 71) : rgb(197, 198, 202) }
+  /// 候选栏「∨」：r4 真机线芯浅色约 32、深色约 224（比候选字略淡）。
+  static func candidateChevron(dark: Bool) -> UIColor { dark ? rgb(224, 224, 224) : rgb(32, 32, 34) }
 
   // MARK: - 回车键（输入框为空时变灰，App Store as3 取色）
 
@@ -137,4 +145,38 @@ enum DoubaoMetrics {
   static func toolbarSpacing(width: CGFloat) -> CGFloat { (width * 12 / 440 * 2).rounded() / 2 }
   /// 按钮中心距工具栏顶 34.25pt，工具栏高 60.5 → 相对中线下移 4pt。
   static let toolbarButtonDownShift: CGFloat = 4
+}
+
+/// 豆包风格候选栏（输入拼音时）几何。r4 以 iPhone 16 Pro Max 真机截图 IMG_1394/1395（备忘录，输入 wzry）为准，
+/// 943 宽下 1pt = 2.1432px，键盘顶在 y = 1273.1px。竖向值相对键盘顶、按工具栏高 60.5pt 等比；横向值按竖屏屏宽 440pt 等比。
+enum DoubaoCandidateMetrics {
+  /// 拼音行：16pt 常规（x 高 18px、w 宽 23px），基线距键盘顶 18.15pt，左边距 6.75pt（墨迹起点 16px）。
+  static let preeditFontSize: CGFloat = 16
+  static let preeditBaseline: CGFloat = 18.15
+  static let preeditLeading: CGFloat = 6.75
+  /// 候选 cell（= 首选高亮块）：顶 24.7pt、高 32pt（y 1326.1–1394.6px），左缘 3.2pt（x 6.9px），
+  /// 宽 = 文字宽 + 15pt（4 字 91.7pt），相邻间距 6.1pt（文字节距 97.8pt），圆角 4.5pt。
+  static let cellTop: CGFloat = 24.7
+  static let cellHeight: CGFloat = 32
+  static let leading: CGFloat = 3.2
+  static let cellHorizontalPadding: CGFloat = 15
+  static let interitemSpacing: CGFloat = 6.1
+  static let cornerRadius: CGFloat = 4.5
+  /// 细竖线：中心 x 距右边 51.8pt（x 832px），宽 1pt，高 18.1pt，中心距键盘顶 41.5pt。候选区在线左 1pt 处截止。
+  static let separatorTrailing: CGFloat = 51.8
+  static let separatorHeight: CGFloat = 18.1
+  static let separatorCenterY: CGFloat = 41.5
+  /// 「∨」：墨迹 15.4×8.4pt、线宽 1.6pt，中心 x 距右边 24.3pt（x 891px）、中心距键盘顶 41.7pt。
+  static let chevronWidth: CGFloat = 15.4
+  static let chevronHeight: CGFloat = 8.4
+  static let chevronLineWidth: CGFloat = 1.6
+  static let chevronTrailing: CGFloat = 24.3
+  static let chevronCenterY: CGFloat = 41.7
+
+  /// 竖向等比系数（横屏工具栏 44pt 时整体压缩）。
+  static func verticalScale(toolbarHeight: CGFloat, portraitWidth: CGFloat) -> CGFloat {
+    let portraitToolbar = DoubaoMetrics.toolbarHeight(width: portraitWidth)
+    guard portraitToolbar > 0 else { return 1 }
+    return min(toolbarHeight / portraitToolbar, 1) * portraitWidth / 440
+  }
 }

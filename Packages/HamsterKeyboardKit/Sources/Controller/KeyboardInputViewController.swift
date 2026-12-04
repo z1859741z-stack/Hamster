@@ -791,6 +791,14 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
   }
 
   open func insertRimeKeyCode(_ keyCode: Int32) {
+    // 豆包风格：组字中回车键显示「确定」，点按上屏拼音原文（如 wzry），不经 RIME 的回车绑定。九宫格不变。
+    if keyCode == XK_Return, keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone,
+       !keyboardContext.keyboardType.isChineseNineGrid, !rimeContext.userInputKey.isEmpty {
+      let raw = rimeContext.getInputKeys()
+      rimeContext.reset()
+      if !raw.isEmpty { textDocumentProxy.insertText(raw) }
+      return
+    }
     guard rimeContext.tryHandleInputCode(keyCode) else {
       tryHandleSpecificCode(keyCode)
       return

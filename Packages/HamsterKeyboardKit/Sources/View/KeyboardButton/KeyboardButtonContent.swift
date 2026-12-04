@@ -5,6 +5,7 @@
 //  Created by morse on 2023/8/10.
 //
 
+import Combine
 import HamsterKit
 import HamsterUIKit
 import UIKit
@@ -19,6 +20,25 @@ public class KeyboardButtonContentView: NibLessView {
   private let keyboardContext: KeyboardContext
   private let rimeContext: RimeContext
   private var oldBounds: CGRect = .zero
+  private var doubaoReturnSubscription: AnyCancellable?
+
+  /// 豆包风格（r4 真机）：有拼音组字时回车键文字变「确定」（点按上屏拼音原文），组字结束恢复原文字。九宫格不变。
+  private var showsDoubaoConfirmTitle: Bool {
+    guard keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating else { return false }
+    guard case .primary = action, !keyboardContext.keyboardType.isChineseNineGrid else { return false }
+    return true
+  }
+
+  private func observeDoubaoComposingForReturnKey() {
+    guard showsDoubaoConfirmTitle, contentView === textContentView else { return }
+    if !rimeContext.userInputKey.isEmpty { textContentView.setTextValue("确定") }
+    doubaoReturnSubscription = rimeContext.userInputKeyPublished
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] inputKey in
+        guard let self = self else { return }
+        self.textContentView.setTextValue(inputKey.isEmpty ? self.buttonText : "确定")
+      }
+  }
 
   private lazy var spaceContentView: SpaceContentView = {
     let view = SpaceContentView(keyboardContext: keyboardContext, rimeContext: rimeContext, item: item, style: style, spaceText: buttonText)
@@ -115,6 +135,7 @@ public class KeyboardButtonContentView: NibLessView {
 
     setupContentView()
     setupAppearance()
+    observeDoubaoComposingForReturnKey()
   }
 
   // MARK: - Layout
