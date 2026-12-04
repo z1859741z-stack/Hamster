@@ -40,6 +40,8 @@ workflows:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' $APP/Info.plist
           /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' $APP/Info.plist
           ls $APP/Frameworks
+          test -f $APP/Assets.car
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' $APP/Info.plist
           lipo -info $APP/ScrollStitch
           zip -qry ScrollStitch-unsigned.ipa Payload
           shasum -a 256 ScrollStitch-unsigned.ipa | tee ScrollStitch-unsigned.ipa.sha256

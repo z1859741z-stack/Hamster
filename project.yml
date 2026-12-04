@@ -29,7 +29,6 @@ targets:
     platform: iOS
     sources:
       - path: Sources/ScrollStitchApp
-    resources:
       - path: Resources
     dependencies:
       - target: ScrollStitchCore
