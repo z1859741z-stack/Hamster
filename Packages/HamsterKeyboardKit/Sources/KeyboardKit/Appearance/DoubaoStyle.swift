@@ -73,9 +73,9 @@ enum DoubaoStyle {
 
   // MARK: - 候选栏
 
-  /// 候选字 19.75pt 常规（r4 真机「文职人员」墨迹 156×37px）；首选字号不放大。
-  static let candidateFontSize: CGFloat = 19.75
-  static let preferredCandidateFontSize: CGFloat = 19.75
+  /// 候选字 20pt 常规（r4 真机「文职人员」墨迹 156×37px，模拟器 20pt 为 157×37px；试过 19.75pt 反而变宽到 161px，弃用）；首选字号不放大。
+  static let candidateFontSize: CGFloat = 20
+  static let preferredCandidateFontSize: CGFloat = 20
   static func candidateText(dark: Bool) -> UIColor { dark ? .white : .black }
   /// r4 真机（IMG_1394/1395，输入 wzry）：浅色首选 = 白色圆角底 + 蓝字（字芯取色 86,130,228，比 3.2.2 的 #477EFF 同机显示略偏青，
   /// 按偏差反推设 66,133,255）；深色首选 = 实心蓝底 69,111,209 + 白字（3.2.2 误为灰底蓝字）。
@@ -150,17 +150,17 @@ enum DoubaoMetrics {
 /// 豆包风格候选栏（输入拼音时）几何。r4 以 iPhone 16 Pro Max 真机截图 IMG_1394/1395（备忘录，输入 wzry）为准，
 /// 943 宽下 1pt = 2.1432px，键盘顶在 y = 1273.1px。竖向值相对键盘顶、按工具栏高 60.5pt 等比；横向值按竖屏屏宽 440pt 等比。
 enum DoubaoCandidateMetrics {
-  /// 拼音行：15.25pt 常规（x 高 18px、「w'z'r'y」墨迹宽 95px），基线距键盘顶 17.75pt，左边距 7.2pt（墨迹起点 16px）。
+  /// 拼音行：15.25pt 常规（x 高 18px、「w'z'r'y」墨迹宽 95px），基线距键盘顶 17.75pt，左边距 6.75pt（墨迹起点 16px）。
   /// （第一轮模拟器 16pt 墨迹宽 100px、x 高 19px，按比例缩到 15.25pt。）
   static let preeditFontSize: CGFloat = 15.25
   static let preeditBaseline: CGFloat = 17.75
-  static let preeditLeading: CGFloat = 7.2
+  static let preeditLeading: CGFloat = 6.75
   /// 候选 cell（= 首选高亮块）：顶 24.45pt、高 32pt（y 1326.1–1394.6px），左缘 3.2pt（x 6.9px），
-  /// 宽 = 文字宽 + 16pt（4 字 91.7pt；候选字 19.75pt），相邻间距 6.1pt（文字节距 97.8pt），圆角 4.5pt。
+  /// 宽 = 文字宽 + 15pt（4 字 91.7pt），相邻间距 6.1pt（文字节距 97.8pt），圆角 4.5pt。
   static let cellTop: CGFloat = 24.45
   static let cellHeight: CGFloat = 32
   static let leading: CGFloat = 3.2
-  static let cellHorizontalPadding: CGFloat = 16
+  static let cellHorizontalPadding: CGFloat = 15
   static let interitemSpacing: CGFloat = 6.1
   static let cornerRadius: CGFloat = 4.5
   /// 细竖线：中心 x 距右边 51.6pt（x 832px），宽 1pt，高 18.1pt，中心距键盘顶 41.5pt。
