@@ -287,7 +287,7 @@ extension CandidateWordsCollectionView: UICollectionViewDelegateFlowLayout {
 
     var titleLabelSize = UILabel.estimatedAttributeSize(attributeString, targetSize: CGSize(width: targetWidth, height: 0))
 
-    if attributeString.string.count == 1, let minWidth = UILabel.fontSizeAndMinWidthMapping[style.candidateTextFont.pointSize] {
+    if attributeString.string.count == 1, let minWidth = UILabel.fontSizeAndMinWidthMapping[style.candidateTextFont.pointSize.rounded()] {
       titleLabelSize.width = minWidth
     }
 

@@ -282,7 +282,7 @@ public class CandidateBarView: NibLessView {
         ])
       }
     } else if usesDoubaoLayout {
-      // r4 真机：拼音行按基线定位；候选 cell 顶 24.7pt、高 32pt；候选区在细竖线左 1pt 截止，不压线；「∨」按中心定位。
+      // r4 真机：拼音行按基线定位；候选 cell 顶 24.7pt、高 32pt；候选区在细竖线左 7.5pt 截止，不压线；「∨」按中心定位。
       let preeditLeading = phoneticLabel.leadingAnchor.constraint(equalTo: leadingAnchor)
       let preeditBaseline = phoneticLabel.firstBaselineAnchor.constraint(equalTo: topAnchor)
       let candidatesTop = candidatesView.topAnchor.constraint(equalTo: topAnchor)
@@ -309,7 +309,7 @@ public class CandidateBarView: NibLessView {
         candidatesTop,
         candidatesLeading,
         candidatesView.bottomAnchor.constraint(equalTo: bottomAnchor),
-        candidatesView.trailingAnchor.constraint(equalTo: doubaoSeparator.leadingAnchor, constant: -1),
+        candidatesView.trailingAnchor.constraint(equalTo: doubaoSeparator.leadingAnchor, constant: -DoubaoCandidateMetrics.candidatesClipGap * doubaoHorizontalScale),
 
         separatorCenterX,
         separatorCenterY,
