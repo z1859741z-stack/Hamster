@@ -39,7 +39,7 @@ struct StitchReviewView: View {
     @ViewBuilder
     private var reviewContent: some View {
         if let image = workspace.resultImage {
-            ResultPreview(image: image, minHeight: previewMinHeight)
+            ResultPreview(image: workspace.previewImage ?? image, minHeight: previewMinHeight)
         } else {
             ContentUnavailableView(
                 strings.noResultTitle,
@@ -78,9 +78,9 @@ struct StitchReviewView: View {
             ReviewSliderRow(
                 title: strings.topCropTitle,
                 value: $workspace.topCrop,
-                range: 0...240,
-                step: 1,
-                unit: "pt"
+                range: 0...1200,
+                step: 3,
+                unit: "px"
             ) {
                 workspace.updateCrop(top: workspace.topCrop, bottom: workspace.bottomCrop)
             }
@@ -88,9 +88,9 @@ struct StitchReviewView: View {
             ReviewSliderRow(
                 title: strings.bottomCropTitle,
                 value: $workspace.bottomCrop,
-                range: 0...240,
-                step: 1,
-                unit: "pt"
+                range: 0...1200,
+                step: 3,
+                unit: "px"
             ) {
                 workspace.updateCrop(top: workspace.topCrop, bottom: workspace.bottomCrop)
             }
@@ -113,20 +113,21 @@ struct StitchReviewView: View {
                     ),
                     in: 0...maxIndex
                 ) {
-                    Text(strings.seamLabel(index: selectedIndex + 1, count: seams.count))
+                    Text(strings.seamLabel(index: selectedIndex + 1, count: seams.count, matched: selectedSeam.isMatched))
                         .font(.footnote)
+                        .foregroundStyle(selectedSeam.isMatched ? Color.primary : Color.orange)
                 }
 
                 HStack(spacing: 10) {
                     Button {
-                        workspace.adjustSeam(pairIndex: selectedSeam.pairIndex, delta: -1)
+                        workspace.adjustSeam(pairIndex: selectedSeam.pairIndex, delta: -3)
                     } label: {
                         Label(strings.seamUpButton, systemImage: "arrow.up")
                             .frame(maxWidth: .infinity)
                     }
 
                     Button {
-                        workspace.adjustSeam(pairIndex: selectedSeam.pairIndex, delta: 1)
+                        workspace.adjustSeam(pairIndex: selectedSeam.pairIndex, delta: 3)
                     } label: {
                         Label(strings.seamDownButton, systemImage: "arrow.down")
                             .frame(maxWidth: .infinity)

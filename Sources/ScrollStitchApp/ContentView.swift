@@ -153,7 +153,7 @@ private struct ManualStitchView: View {
                 .font(.headline)
 
             if let resultImage = workspace.resultImage {
-                ResultPreview(image: resultImage)
+                ResultPreview(image: workspace.previewImage ?? resultImage)
             } else {
                 ContentUnavailableView(
                     strings.noLongScreenshotTitle,

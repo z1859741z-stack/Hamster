@@ -27,6 +27,7 @@ final class StitchWorkspace: ObservableObject {
         case recordingReady
         case chooseRecordingFirst
         case longScreenshotReady
+        case longScreenshotReadyWithWarnings(unmatchedSeams: [Int], droppedDuplicates: Int, truncatedAtHeight: Int?)
         case savedToPhotos
         case custom(String)
     }
@@ -58,6 +59,7 @@ final class StitchWorkspace: ObservableObject {
         var tint: Color {
             switch self {
             case .failure: .red
+            case .success(.longScreenshotReadyWithWarnings(_, _, _)): .orange
             case .success: .green
             default: .secondary
             }
@@ -68,7 +70,11 @@ final class StitchWorkspace: ObservableObject {
     @Published var selectedImages: [UIImage] = []
     @Published var selectedVideoURL: URL?
     @Published var selectedVideoName: String?
-    @Published var resultImage: UIImage?
+    @Published var resultImage: UIImage? {
+        didSet { previewImage = resultImage.map(Self.makePreview) }
+    }
+    /// Downscaled copy for on-screen preview, so very long images stay cheap to display.
+    @Published private(set) var previewImage: UIImage?
     @Published var stitchPlan: StitchPlan?
     @Published var sourceFrameCount = 0
     @Published var keptFrameCount = 0
@@ -76,12 +82,11 @@ final class StitchWorkspace: ObservableObject {
     @Published var bottomCrop: Double = 0
     @Published var state: ProcessingState = .idle
 
-    @Published var minimumOverlap: Double = 16
-    @Published var maximumOverlap: Double = 420
-    @Published var mismatchThreshold: Double = 10
-    @Published var frameInterval: Double = 0.45
-    @Published var maximumFrameCount: Double = 60
-    @Published var deduplicationThreshold: Double = 3
+    @Published var matchTolerance: Double = 4
+    @Published var frameInterval: Double = 0.3
+    @Published var maximumFrameCount: Double = 120
+
+    private var droppedDuplicateCount = 0
 
     private let processingOperation: StitchProcessingOperation
 
@@ -175,12 +180,9 @@ final class StitchWorkspace: ObservableObject {
 
             let request = StitchProcessingRequest(
                 source: source,
-                minimumOverlap: minimumOverlap,
-                maximumOverlap: maximumOverlap,
-                mismatchThreshold: mismatchThreshold,
+                matchTolerance: matchTolerance,
                 frameInterval: frameInterval,
-                maximumFrameCount: maximumFrameCount,
-                deduplicationThreshold: deduplicationThreshold
+                maximumFrameCount: maximumFrameCount
             )
 
             let operation = processingOperation
@@ -193,8 +195,12 @@ final class StitchWorkspace: ObservableObject {
             keptFrameCount = output.keptFrameCount
             topCrop = Double(output.stitchPlan.topCrop)
             bottomCrop = Double(output.stitchPlan.bottomCrop)
+            droppedDuplicateCount = output.droppedDuplicateCount
             resultImage = output.resultImage
-            state = .success(.longScreenshotReady)
+            state = .success(readyMessage(
+                unmatched: output.unmatchedPairIndices,
+                truncatedAt: output.isTruncated ? output.stitchPlan.maximumOutputHeight : nil
+            ))
         } catch {
             state = .failure(.custom(error.localizedDescription))
         }
@@ -268,18 +274,52 @@ final class StitchWorkspace: ObservableObject {
 
     private func apply(_ plan: StitchPlan) {
         do {
-            let image = try plan.render()
+            let rendered = try plan.renderDetailed()
             stitchPlan = plan
             topCrop = Double(plan.topCrop)
             bottomCrop = Double(plan.bottomCrop)
-            resultImage = image
-            state = .success(.longScreenshotReady)
+            resultImage = rendered.image
+            state = .success(readyMessage(
+                unmatched: plan.unmatchedPairIndices,
+                truncatedAt: rendered.isTruncated ? plan.maximumOutputHeight : nil
+            ))
         } catch {
             state = .failure(.custom(error.localizedDescription))
         }
     }
 
+    private func readyMessage(unmatched: [Int], truncatedAt: Int?) -> StatusMessage {
+        if unmatched.isEmpty && droppedDuplicateCount == 0 && truncatedAt == nil {
+            return .longScreenshotReady
+        }
+        return .longScreenshotReadyWithWarnings(
+            unmatchedSeams: unmatched,
+            droppedDuplicates: droppedDuplicateCount,
+            truncatedAtHeight: truncatedAt
+        )
+    }
+
+    private static func makePreview(_ image: UIImage) -> UIImage {
+        let pixelWidth = image.size.width * image.scale
+        let pixelHeight = image.size.height * image.scale
+        let factor = min(1, 900 / max(1, pixelWidth), 12_000 / max(1, pixelHeight))
+        guard factor < 1 else { return image }
+
+        let size = CGSize(
+            width: max(1, (pixelWidth * factor).rounded()),
+            height: max(1, (pixelHeight * factor).rounded())
+        )
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
+
     private func resetStitchResult() {
+        droppedDuplicateCount = 0
         resultImage = nil
         stitchPlan = nil
         sourceFrameCount = 0

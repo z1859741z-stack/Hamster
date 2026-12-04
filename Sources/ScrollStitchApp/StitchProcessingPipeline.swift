@@ -11,12 +11,9 @@ struct StitchProcessingRequest: @unchecked Sendable {
     }
 
     let source: Source
-    let minimumOverlap: Double
-    let maximumOverlap: Double
-    let mismatchThreshold: Double
+    let matchTolerance: Double
     let frameInterval: Double
     let maximumFrameCount: Double
-    let deduplicationThreshold: Double
 
     var sourceImages: [UIImage] {
         switch source {
@@ -31,49 +28,55 @@ struct StitchProcessingOutput: @unchecked Sendable {
     let stitchPlan: StitchPlan
     let sourceFrameCount: Int
     let keptFrameCount: Int
+    var droppedDuplicateCount: Int = 0
+    var unmatchedPairIndices: [Int] = []
+    var isTruncated: Bool = false
 }
 
 struct StitchProcessingPipeline {
     static func process(_ request: StitchProcessingRequest) async throws -> StitchProcessingOutput {
-        let sourceImages: [UIImage]
-        let sourceFrameCount: Int
-        let keptFrameCount: Int
-
         switch request.source {
         case .screenshots(let images):
-            sourceImages = images
-            sourceFrameCount = images.count
-            keptFrameCount = images.count
+            let stitcher = VerticalStitcher(
+                matchTolerance: request.matchTolerance,
+                maximumOverlapFraction: 0.95
+            )
+            let result = try stitcher.stitchWithPlan(images)
+            return StitchProcessingOutput(
+                resultImage: result.image,
+                stitchPlan: result.plan,
+                sourceFrameCount: images.count,
+                keptFrameCount: result.plan.sourceImages.count,
+                droppedDuplicateCount: result.droppedFrameIndices.count,
+                unmatchedPairIndices: result.unmatchedPairIndices,
+                isTruncated: result.isTruncated
+            )
 
         case .recording(let url):
             let policy = VideoFrameSamplingPolicy(
                 interval: request.frameInterval,
                 maximumFrameCount: Int(request.maximumFrameCount)
             )
-            let deduplicator = FrameDeduplicator(threshold: request.deduplicationThreshold)
-            let extraction = try await VideoFrameExtractor().extractDeduplicatedFrames(
+            let extraction = try await VideoFrameExtractor().extractScrollFrames(
                 from: url,
                 policy: policy,
-                deduplicator: deduplicator
+                matchTolerance: request.matchTolerance
             )
-            sourceImages = extraction.keptFrames
-            sourceFrameCount = extraction.sourceFrameCount
-            keptFrameCount = extraction.keptFrames.count
+
+            let stitcher = VerticalStitcher(
+                matchTolerance: request.matchTolerance,
+                maximumOverlapFraction: 0.995
+            )
+            let result = try stitcher.stitchWithPlan(extraction.keptFrames)
+            return StitchProcessingOutput(
+                resultImage: result.image,
+                stitchPlan: result.plan,
+                sourceFrameCount: extraction.sourceFrameCount,
+                keptFrameCount: result.plan.sourceImages.count,
+                droppedDuplicateCount: 0,
+                unmatchedPairIndices: result.unmatchedPairIndices,
+                isTruncated: result.isTruncated
+            )
         }
-
-        let stitcher = VerticalStitcher(
-            minimumOverlap: Int(request.minimumOverlap),
-            maximumOverlap: Int(request.maximumOverlap),
-            mismatchThreshold: request.mismatchThreshold,
-            sampleStride: 3
-        )
-        let result = try stitcher.stitchWithPlan(sourceImages)
-
-        return StitchProcessingOutput(
-            resultImage: result.image,
-            stitchPlan: result.plan,
-            sourceFrameCount: sourceFrameCount,
-            keptFrameCount: keptFrameCount
-        )
     }
 }

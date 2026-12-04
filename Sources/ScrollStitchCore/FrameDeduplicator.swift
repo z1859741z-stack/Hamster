@@ -73,8 +73,9 @@ private struct DeduplicationRaster {
     let bytes: [UInt8]
 
     init(image: UIImage) throws {
-        width = max(1, Int(image.size.width.rounded()))
-        height = max(1, Int(image.size.height.rounded()))
+        let cgImage = try FrameNormalizer.cgImage(from: image, targetWidth: nil)
+        width = max(1, cgImage.width)
+        height = max(1, cgImage.height)
 
         var data = [UInt8](repeating: 0, count: width * height * 4)
         guard let context = CGContext(
@@ -86,10 +87,6 @@ private struct DeduplicationRaster {
             space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else {
-            throw StitchingError.imageRenderingFailed
-        }
-
-        guard let cgImage = image.cgImage else {
             throw StitchingError.imageRenderingFailed
         }
 

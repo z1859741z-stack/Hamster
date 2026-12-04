@@ -82,6 +82,12 @@ struct AppStrings {
     var minimumOverlapTitle: String { text("最小重叠", "Minimum overlap") }
     var maximumOverlapTitle: String { text("最大重叠", "Maximum overlap") }
     var matchToleranceTitle: String { text("匹配容差", "Match tolerance") }
+    var matchToleranceFootnote: String {
+        text(
+            "自动识别状态栏、导航栏和底部栏，只在内容区找重叠。录屏有压缩噪点、接缝没对上时可调高。",
+            "Fixed status, navigation and tab bars are detected automatically; overlap is searched in the content area only. Raise this for noisy recordings."
+        )
+    }
     var recordingFramesSection: String { text("录屏帧", "Recording Frames") }
     var frameIntervalTitle: String { text("抽帧间隔", "Frame interval") }
     var maximumFramesTitle: String { text("最大帧数", "Maximum frames") }
@@ -131,8 +137,10 @@ struct AppStrings {
         text("已选择 \(count) 张截图", "\(count) selected screenshots")
     }
 
-    func seamLabel(index: Int, count: Int) -> String {
-        text("接缝 \(index) / \(count)", "Seam \(index) of \(count)")
+    func seamLabel(index: Int, count: Int, matched: Bool = true) -> String {
+        matched
+            ? text("接缝 \(index) / \(count)", "Seam \(index) of \(count)")
+            : text("接缝 \(index) / \(count)（未找到重叠）", "Seam \(index) of \(count) (no overlap found)")
     }
 
     private func statusMessage(_ status: StitchWorkspace.StatusMessage) -> String {
@@ -153,11 +161,36 @@ struct AppStrings {
             text("请先选择一个屏幕录制", "Choose a screen recording first")
         case .longScreenshotReady:
             text("长截图已生成", "Long screenshot is ready")
+        case .longScreenshotReadyWithWarnings(let seams, let dropped, let truncated):
+            warningMessage(unmatchedSeams: seams, droppedDuplicates: dropped, truncatedAtHeight: truncated)
         case .savedToPhotos:
             text("已保存到照片", "Saved to Photos")
         case .custom(let message):
             message
         }
+    }
+
+    private func warningMessage(unmatchedSeams: [Int], droppedDuplicates: Int, truncatedAtHeight: Int?) -> String {
+        var parts = [text("长截图已生成", "Long screenshot is ready")]
+        if droppedDuplicates > 0 {
+            parts.append(text("已去掉 \(droppedDuplicates) 张重复图", "removed \(droppedDuplicates) duplicate image(s)"))
+        }
+        if !unmatchedSeams.isEmpty {
+            let pairs = unmatchedSeams
+                .map { text("第 \($0 + 1)/\($0 + 2) 张", "\($0 + 1)/\($0 + 2)") }
+                .joined(separator: text("、", ", "))
+            parts.append(text(
+                "\(pairs)之间没找到重叠，已直接接上，请在微调里检查该接缝",
+                "no overlap found between \(pairs); joined directly, check that seam in Review"
+            ))
+        }
+        if let height = truncatedAtHeight {
+            parts.append(text(
+                "图片超过 \(height) 像素高，已截断底部，可分段拼接",
+                "image exceeded \(height) px and was cut at the bottom; stitch in parts"
+            ))
+        }
+        return parts.joined(separator: text("；", "; "))
     }
 
     private func text(_ simplifiedChinese: String, _ english: String) -> String {

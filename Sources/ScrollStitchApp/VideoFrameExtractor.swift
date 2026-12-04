@@ -61,4 +61,32 @@ struct VideoFrameExtractor {
 
         return VideoFrameExtractionResult(sourceFrameCount: times.count, keptFrames: keptFrames)
     }
+
+    /// Streams frames into a `ScrollFrameSelector`, so only the frames worth
+    /// stitching are kept in memory. Duplicates are skipped by the selector.
+    func extractScrollFrames(
+        from url: URL,
+        policy: VideoFrameSamplingPolicy,
+        matchTolerance: Double
+    ) async throws -> VideoFrameExtractionResult {
+        let asset = AVURLAsset(url: url)
+        let duration = try await asset.load(.duration).seconds
+        let times = policy.sampleTimes(duration: duration)
+
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.requestedTimeToleranceBefore = CMTime(seconds: 0.05, preferredTimescale: 600)
+        generator.requestedTimeToleranceAfter = CMTime(seconds: 0.05, preferredTimescale: 600)
+
+        var selector = ScrollFrameSelector(matchTolerance: matchTolerance)
+        for time in times {
+            try autoreleasepool {
+                let cmTime = CMTime(seconds: time, preferredTimescale: 600)
+                let cgImage = try generator.copyCGImage(at: cmTime, actualTime: nil)
+                try selector.add(UIImage(cgImage: cgImage))
+            }
+        }
+
+        return VideoFrameExtractionResult(sourceFrameCount: times.count, keptFrames: selector.finish())
+    }
 }

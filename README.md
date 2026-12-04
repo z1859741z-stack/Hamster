@@ -18,10 +18,10 @@ The app is built with SwiftUI, WebKit, PhotosUI, AVFoundation, Photos, and UIKit
 - Native SwiftUI interface for iPhone, with Simplified Chinese by default and English as an in-app option.
 - Screen-recording import for scrolling captures from any app that the user records with iOS Screen Recording.
 - Useful-frame extraction and duplicate-frame removal.
-- Vertical overlap detection, seam planning, and duplicate-region removal.
+- Pixel-accurate stitching: fixed status/navigation/tab bars are detected automatically, the scroll offset is searched only in the content area (coarse row-signature search, then fine search), duplicate frames are dropped, and a pair without overlap is joined directly with an in-app warning instead of failing.
 - Review tools for top and bottom crop plus seam adjustment.
 - Screenshot picker for importing overlapping screenshots in order.
-- Adjustable overlap, match tolerance, frame interval, frame count, and duplicate threshold settings.
+- Adjustable match tolerance, frame interval and frame count settings.
 - Long-image preview, Photos save, PNG share, and PDF export.
 - Local-only media processing.
 

@@ -45,6 +45,30 @@ workflows:
           lipo -info $APP/ScrollStitch
           zip -qry ScrollStitch-unsigned.ipa Payload
           shasum -a 256 ScrollStitch-unsigned.ipa | tee ScrollStitch-unsigned.ipa.sha256
+      - name: Unit tests (simulator)
+        ignore_failure: true
+        script: |
+          set -uo pipefail
+          mkdir -p "$CM_BUILD_DIR/build"
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)['devices']
+          keys = sorted([k for k in d if 'iOS' in k], reverse=True)
+          print(next(x['udid'] for k in keys for x in d[k] if x['name'].startswith('iPhone')))
+          ")
+          echo "Simulator: $UDID"
+          xcodebuild test \
+            -project ScrollStitch.xcodeproj \
+            -scheme ScrollStitch \
+            -destination "id=$UDID" \
+            CODE_SIGNING_ALLOWED=NO > "$CM_BUILD_DIR/build/test.log" 2>&1
+          status=$?
+          grep -E "Test Case .*(passed|failed)|error:|Executed|TEST (SUCCEEDED|FAILED)|XCTAssert" "$CM_BUILD_DIR/build/test.log" > "$CM_BUILD_DIR/build/test-summary.txt" || true
+          echo "xcodebuild test exit: $status" >> "$CM_BUILD_DIR/build/test-summary.txt"
+          cat "$CM_BUILD_DIR/build/test-summary.txt"
+          exit $status
     artifacts:
       - build/ScrollStitch-unsigned.ipa
       - build/ScrollStitch-unsigned.ipa.sha256
+      - build/test-summary.txt
+      - build/test.log

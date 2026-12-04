@@ -26,26 +26,15 @@ struct SettingsView: View {
 
                 Section(strings.screenshotStitchingSection) {
                     SliderRow(
-                        title: strings.minimumOverlapTitle,
-                        value: $workspace.minimumOverlap,
-                        range: 8...160,
-                        step: 1,
-                        unit: "px"
-                    )
-                    SliderRow(
-                        title: strings.maximumOverlapTitle,
-                        value: $workspace.maximumOverlap,
-                        range: 120...900,
-                        step: 10,
-                        unit: "px"
-                    )
-                    SliderRow(
                         title: strings.matchToleranceTitle,
-                        value: $workspace.mismatchThreshold,
-                        range: 2...40,
-                        step: 1,
+                        value: $workspace.matchTolerance,
+                        range: 1...12,
+                        step: 0.5,
                         unit: ""
                     )
+                    Text(strings.matchToleranceFootnote)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section(strings.recordingFramesSection) {
@@ -60,13 +49,6 @@ struct SettingsView: View {
                         title: strings.maximumFramesTitle,
                         value: $workspace.maximumFrameCount,
                         range: 12...120,
-                        step: 1,
-                        unit: ""
-                    )
-                    SliderRow(
-                        title: strings.duplicateThresholdTitle,
-                        value: $workspace.deduplicationThreshold,
-                        range: 0...20,
                         step: 1,
                         unit: ""
                     )
@@ -107,6 +89,9 @@ private struct SliderRow: View {
     private var formattedValue: String {
         if unit == "s" {
             return String(format: "%.2f%@", value, unit)
+        }
+        if value.rounded() != value {
+            return String(format: "%.1f%@", value, unit)
         }
         return "\(Int(value.rounded()))\(unit)"
     }
