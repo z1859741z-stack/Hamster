@@ -326,14 +326,17 @@ public extension KeyboardLayoutConfiguration
   static var standardPhoneProMaxLandscapeRowHeight = 40.0
 
   /**
-   豆包风格 iPhone 竖屏：按 iOS 版真机截图（ref3 430pt 宽、appinn 390pt 宽）按屏宽等比量得，
-   见 DoubaoMetrics：行距 0.1385W、键高 0.1135W、键间空隙 0.014W（最外侧键距屏边半个空隙）、圆角 0.0193W。
-   iPhone 16 Pro Max（440pt）：行高 61、横向内边距 3、纵向内边距 5.25、圆角 8.5。
+   豆包风格 iPhone 竖屏：r3 按 iPhone 16 Pro Max 真机截图按屏宽等比量得（见 DoubaoMetrics）。
+   440pt：行高 56.5、键高 45.25（上内边距 7.75、下 3.5）、横向内边距 2.875、圆角 8.5。
    */
   static func doubaoPhone(width: CGFloat) -> KeyboardLayoutConfiguration {
     KeyboardLayoutConfiguration(
       buttonCornerRadius: DoubaoMetrics.cornerRadius(width: width),
-      buttonInsets: .horizontal(DoubaoMetrics.horizontalInset(width: width), vertical: DoubaoMetrics.verticalInset(width: width)),
+      buttonInsets: UIEdgeInsets(
+        top: DoubaoMetrics.insetTop(width: width),
+        left: DoubaoMetrics.horizontalInset(width: width),
+        bottom: DoubaoMetrics.insetBottom(width: width),
+        right: DoubaoMetrics.horizontalInset(width: width)),
       rowHeight: DoubaoMetrics.rowHeight(width: width))
   }
 

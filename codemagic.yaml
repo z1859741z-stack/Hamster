@@ -39,7 +39,8 @@ workflows:
             exit 1
           fi
           short_sha="$(git rev-parse --short=8 HEAD)"
-          build_number="${PROJECT_BUILD_NUMBER:?PROJECT_BUILD_NUMBER not set}"
+          # 手动 API 触发时可用 HAMSTER_BUILD_NUMBER 指定 build 号（如 41），否则用 Codemagic 的 PROJECT_BUILD_NUMBER。
+          build_number="${HAMSTER_BUILD_NUMBER:-${PROJECT_BUILD_NUMBER:?PROJECT_BUILD_NUMBER not set}}"
           ipa_name="Hamster-v${version}-b${build_number}-${short_sha}-unsigned.ipa"
           {
             echo "MARKETING_VERSION=$version"

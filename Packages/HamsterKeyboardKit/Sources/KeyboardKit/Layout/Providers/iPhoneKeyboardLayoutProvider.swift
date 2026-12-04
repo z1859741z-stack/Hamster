@@ -172,8 +172,8 @@ open class iPhoneKeyboardLayoutProvider: SystemKeyboardLayoutProvider {
    在普通键盘第三行 input 类型按钮的左右两侧，显示的系统按钮（如删除键，Shift键）的布局 item 的宽度
    */
   open func lowerSystemButtonWidth(for context: KeyboardContext) -> KeyboardLayoutItemWidth {
-    // 豆包风格：⇧ / ⌫ 连内边距占 0.127 行宽（iOS 真机 ref3：可见 113/1000 + 两侧半空隙），其余由两侧 margin 平分（Z 与 S 对齐）。
-    if isDoubaoPrimaryKeyboard(context) { return .percentage(isPortrait(context) ? 0.127 : 0.134) }
+    // 豆包风格：⇧ / ⌫ 连内边距占 0.1297 行宽（r3 真机：可见 110px = 51.3pt + 两侧内边距），其余由两侧 margin 平分（Z 与 S 对齐）。
+    if isDoubaoPrimaryKeyboard(context) { return .percentage(isPortrait(context) ? 0.1297 : 0.134) }
     return .percentage(0.13)
   }
 

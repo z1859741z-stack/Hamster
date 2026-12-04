@@ -158,10 +158,10 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
     // 液态玻璃（iOS 26 样式）：换行键和系统一样显示 ↵ 图标。
     if isLiquidGlassEnabled, case .primary = action { return UIImage(systemName: "return.left") }
     let image = action.standardButtonImage(for: keyboardContext)
-    // 豆包风格：⇧ / ⌫ 图标放大加粗（r2 对照 ref3：⇧ 约 21.6×18pt、⌫ 约 24×18pt @440pt，r1 默认 17pt 只有 18×15）。
+    // 豆包风格：⇧ 18.5pt 常规（r3 真机 ⇧ 42×37px ≈ 19.6×17.3pt，3.2.1 的 20.5pt Medium 大 11%）。
     if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, let image = image {
       switch action {
-      case .shift: return image.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 20.5, weight: .medium)) ?? image
+      case .shift: return image.applyingSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 18.5, weight: .regular)) ?? image
       // ⌫ 用代码自绘（SF delete.left 比例偏高：22.3×19 对 ref3 的 24.2×18）。
       case .backspace: return DoubaoGlyphs.cachedDeleteImage
       default: break
@@ -622,11 +622,16 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
     if action.isShortCommand {
       return 16
     }
-    // 豆包风格：「123」19pt（r2 实测），其余切换键文字 17pt，回车文字约 16pt（ref4 量得）。
+    // 豆包风格（r3 真机对照 3.2.1 同机截图按比例换算）：「123」17pt（19pt 时比真机大 11%）、「符号」15pt、
+    // 其余切换键文字 17pt、回车文字 16pt（「换行」与真机一致）、字母 21pt 常规字重（23pt 中粗时大 9%、笔画偏粗）。
     if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone {
-      // r2 实测：18pt 时「123」27.3×13.0pt，ref3 为 29.0×12.8、as1 为 29.8×14.1 → 取 19pt。
-      if case .keyboardType = action { return buttonText(for: action) == "123" ? 19 : 17 }
+      if case .keyboardType = action {
+        let text = buttonText(for: action)
+        if text == "符号" { return 15 }
+        return 17
+      }
       if action.isPrimaryAction { return 16 }
+      if case .character(let char) = action, char.count == 1, char.first?.isLetter == true, char.first?.isASCII == true { return 21 }
     }
     if let override = buttonFontSizePadOverride(for: action) { return override }
     if let override = buttonFontSizeActionOverride(for: action) { return override }
@@ -704,10 +709,10 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
   ///
   /// 用于特定操作的字体粗细。
   open func buttonFontWeight(for action: KeyboardAction) -> UIFont.Weight? {
-    // 豆包风格：字母键 Medium 字重（r2 对照 ref3 / as1 笔画粗细）。
+    // 豆包风格：字母键常规字重（r3 真机笔画比 3.2.1 的 Medium 细）。
     if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, case .character(let char) = action,
        char.count == 1, char.first?.isLetter == true, char.first?.isASCII == true {
-      return .medium
+      return .regular
     }
     switch action {
     case .backspace: return .regular

@@ -403,12 +403,12 @@ public class KeyboardContext: ObservableObject {
 
   /// 工具栏高度
   var heightOfToolbar: CGFloat {
-    // 豆包风格：工具栏（田字按钮 / 点击说话）与候选栏同高。
-    // iOS 版真机截图（ref3，430pt 宽）与 App Store 截图：键盘顶到第一排键顶 ≈ 0.164 × 屏宽，
-    // 减去按键上内边距即工具栏高（440pt 宽 ≈ 67pt）；横屏无参考图，收窄到 44pt（估值）。
+    // 豆包风格：工具栏（田字按钮 / 点击说话 / ∨）与候选栏同高。
+    // r3 iPhone 16 Pro Max 真机：键盘顶到第一排键顶 68.3pt，减去按键上内边距 7.75 即工具栏高 60.5pt（按屏宽等比）；
+    // 横屏无参考图，收窄到 44pt（估值）。
     if isDoubaoStyleEnabled, deviceType == .phone, !isKeyboardFloating {
       if interfaceOrientation.isLandscape { return 44 }
-      return (doubaoPortraitWidth * DoubaoMetrics.toolbarToFirstKeyTop - DoubaoMetrics.verticalInset(width: doubaoPortraitWidth)).rounded()
+      return DoubaoMetrics.toolbarHeight(width: doubaoPortraitWidth)
     }
     let height = CGFloat(hamsterConfiguration?.toolbar?.heightOfToolbar ?? 55)
     // 液态玻璃（iOS 26 样式）：按真机截图，系统候选区比我们高约 7pt。

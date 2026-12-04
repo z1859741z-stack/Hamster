@@ -20,18 +20,19 @@ enum DoubaoStyle {
   /// 字母键 / 空格 / ，。键 / 中英键：浅色纯白（ref4 取色 255,255,255）。
   static let lightKey = UIColor.white
   /// 字母键按下：浅色用功能键的灰（豆包上滑示意图里按下的键变灰）。
-  static let lightKeyPressed = rgb(190, 193, 198)
-  /// 功能键（⇧ ⌫ 123 换行）：浅色 iOS App Store 截图 as6 / as1 取色 190,193,198 = #BEC1C6（安卓 ref4 是 #C6C9D0）。
-  static let lightFunctionKey = rgb(190, 193, 198)
+  static let lightKeyPressed = rgb(187, 194, 200)
+  /// 功能键（⇧ ⌫ 符号 123 换行）：浅色 r3 真机（IMG_1388）取色 188,193,199；
+  /// 我们 3.2.1 设 190,193,198 在同机截图里显示为 191,192,197，按这个偏差反推设 187,194,200。
+  static let lightFunctionKey = rgb(187, 194, 200)
   /// 功能键按下：浅色变白（与系统键盘一致）。
   static let lightFunctionKeyPressed = UIColor.white
 
-  /// 字母键：深色 ref3 / appinn 真机取色 102,102,102 = #666666。
-  static let darkKey = rgb(102, 102, 102)
-  static let darkKeyPressed = rgb(61, 61, 61)
-  /// 功能键：深色 ref3 61,61,61 / appinn 60,60,60 = #3D3D3D。
-  static let darkFunctionKey = rgb(61, 61, 61)
-  static let darkFunctionKeyPressed = rgb(102, 102, 102)
+  /// 字母键 / 空格 / ，。/ 中英：深色 r3 真机（iPhone 16 Pro Max，iOS 26，IMG_1389）取色 94,94,94 = #5E5E5E。
+  static let darkKey = rgb(94, 94, 94)
+  static let darkKeyPressed = rgb(49, 49, 49)
+  /// 功能键（⇧ ⌫ 符号 123 换行）：深色 r3 真机取色 49,49,49 = #313131。
+  static let darkFunctionKey = rgb(49, 49, 49)
+  static let darkFunctionKeyPressed = rgb(94, 94, 94)
 
   /// 蓝色回车键（发送/搜索/前往/完成…）：iOS App Store 截图 as6 / as1 取色 71,126,255 = #477EFF。按下色为估值。
   static let returnBlue = rgb(71, 126, 255)
@@ -42,30 +43,33 @@ enum DoubaoStyle {
   /// 按键主文字：浅色纯黑（ref4 0,0,0），深色纯白。
   static func keyForeground(dark: Bool) -> UIColor { dark ? .white : .black }
 
-  /// 中英键上的小「英」与弧形箭头：浅色 ref4 取色约 171,171,171。
-  static func secondaryGlyph(dark: Bool) -> UIColor { dark ? rgb(170, 170, 170) : rgb(171, 171, 171) }
+  /// 中英键上的大「中」：r3 真机最深处浅色 42、深色 230（不是纯黑/纯白；按 3.2.1 同机截图的渲染偏差反推）。
+  static func chineseEnglishPrimary(dark: Bool) -> UIColor { dark ? rgb(228, 228, 228) : rgb(40, 40, 40) }
 
-  /// ，。键上的小「。」：浅色 ref4 取色约 143,143,143。
-  static func periodGlyph(dark: Bool) -> UIColor { dark ? rgb(185, 185, 185) : rgb(143, 143, 143) }
+  /// 中英键上的小「英」与弧形箭头：r3 真机浅色 185、深色 140（反推设值 191 / 135）。
+  static func secondaryGlyph(dark: Bool) -> UIColor { dark ? rgb(135, 135, 135) : rgb(191, 191, 191) }
 
-  /// 空格中间的声波图标：浅色 ref4 取色约 142,142,142。
-  static func spaceWave(dark: Bool) -> UIColor { dark ? rgb(190, 190, 190) : rgb(142, 142, 142) }
+  /// ，。键上的小「。」：r3 真机浅色 141、深色 160（反推设值 145 / 158）。
+  static func periodGlyph(dark: Bool) -> UIColor { dark ? rgb(158, 158, 158) : rgb(145, 145, 145) }
+
+  /// 空格中间的声波图标：r3 真机浅色最深 101、深色最亮 193（反推设值 110 / 190）。
+  static func spaceWave(dark: Bool) -> UIColor { dark ? rgb(190, 190, 190) : rgb(110, 110, 110) }
 
   // MARK: - 阴影
 
-  /// 按键底部细阴影：浅色 as6 在 226 的底色上压到约 160（≈ 黑 28%），约 1pt 硬边；
-  /// 深色 appinn 43 → 34~39（≈ 黑 18%），约 1pt。
-  static func keyShadow(dark: Bool) -> UIColor { dark ? UIColor.black.withAlphaComponent(0.18) : UIColor.black.withAlphaComponent(0.28) }
+  /// 按键底部细阴影（约 1pt 硬边）：r3 真机浅色在 226 的底色上压到 155（≈ 黑 31%）；深色 32 → 20（≈ 黑 37%）。
+  static func keyShadow(dark: Bool) -> UIColor { dark ? UIColor.black.withAlphaComponent(0.37) : UIColor.black.withAlphaComponent(0.31) }
   static let keyShadowOffset: CGFloat = 1
 
   // MARK: - 工具栏（未输入时）
 
-  /// 圆形按钮 / 「点击说话」胶囊底色：浅色 as1 取色 249,249,251 = #F9F9FB；
-  /// 深色按 iOS 深色工具栏面板截图（x31）圆钮 75,75,75 = #4B4B4B。
-  static func toolbarButtonBackground(dark: Bool) -> UIColor { dark ? rgb(75, 75, 75) : rgb(249, 249, 251) }
-  static func toolbarButtonPressedBackground(dark: Bool) -> UIColor { dark ? rgb(61, 61, 61) : lightKeyPressed }
-  /// 工具栏图标与「点击说话」文字：浅色 as1 取色 119,119,120；深色估值。
-  static func toolbarForeground(dark: Bool) -> UIColor { dark ? rgb(205, 205, 205) : rgb(119, 119, 120) }
+  /// 圆形按钮 / 「点击说话」胶囊 / 右侧 ∨ 底色：r3 真机浅色 249,249,251 = #F9F9FB，深色 58,58,58 = #3A3A3A。
+  static func toolbarButtonBackground(dark: Bool) -> UIColor { dark ? rgb(58, 58, 58) : rgb(249, 249, 251) }
+  /// 按下色为估值。
+  static func toolbarButtonPressedBackground(dark: Bool) -> UIColor { dark ? rgb(80, 80, 80) : lightKeyPressed }
+  /// 工具栏图标、∨ 与「点击说话」文字：r3 真机浅色最深约 106~118、深色最亮约 165~173
+  /// （3.2.1 设 119 / 205 在同机截图里显示为 102~106 / 217~222，按偏差反推设 125 / 155）。
+  static func toolbarForeground(dark: Bool) -> UIColor { dark ? rgb(155, 155, 155) : rgb(125, 125, 126) }
 
   // MARK: - 候选栏
 
@@ -98,36 +102,39 @@ enum DoubaoStyle {
   }
 }
 
-/// 豆包风格几何（全部按竖屏屏宽等比换算；ref3 真机 430pt 宽与 appinn 390pt 宽两张截图比例一致）。
+/// 豆包风格几何。r3 起以 iPhone 16 Pro Max（440pt，iOS 26）真机截图 IMG_1388/1389 为准
+/// （1320×2868 缩到 943×2048，1pt = 2.1432px），全部按竖屏屏宽等比换算。
 enum DoubaoMetrics {
-  /// 行距 / 屏宽：ref3 137/1000、appinn 164/1170 → 取 0.1385（440pt ≈ 61pt）。
-  static let rowHeightRatio: CGFloat = 0.1385
-  /// 键高 / 屏宽：ref3 113/1000、appinn 133/1170 → 0.1135（440pt ≈ 50pt）。
-  static let keyHeightRatio: CGFloat = 0.1135
-  /// 键间横向空隙 / 屏宽：ref3 14/1000（440pt ≈ 6.2pt）；最外侧按键距屏边 = 半个空隙（ref3 7/1000）。
-  static let horizontalGapRatio: CGFloat = 0.014
-  /// 圆角 / 屏宽：ref3 圆角约 18~20px/1000（440pt ≈ 8.5pt）。
+  /// 行距：Q→A→Z→底行 键顶间距 121px = 56.46pt → 56.5pt（0.1284W）。
+  static let rowHeightRatio: CGFloat = 56.5 / 440
+  /// 按键上 / 下内边距：键高 97px = 45.25pt；最下一排键底距键盘底只有约 3.5pt（真机比对算出），
+  /// 所以内边距上 7.75、下 3.5（合计 11.25 = 56.5 − 45.25），整排键相对行格偏下。
+  static let insetTopRatio: CGFloat = 7.75 / 440
+  static let insetBottomRatio: CGFloat = 3.5 / 440
+  /// 圆角：真机角部轮廓与 3.2.1 的 8.5pt 一致（0.0193W）。
   static let cornerRadiusRatio: CGFloat = 0.0193
-  /// 键盘顶 → 第一排键顶 / 屏宽：ref3（语音条占位）164/1000、App Store as1 180px/1114px×0.1 节距一致 → 0.164。
-  static let toolbarToFirstKeyTop: CGFloat = 0.164
+  /// 键盘顶 → 第一排键顶：真机 68.3pt；工具栏高 = 68.3 − 上内边距 7.75 ≈ 60.5pt。
+  static let toolbarHeightRatio: CGFloat = 60.5 / 440
 
-  static func rowHeight(width: CGFloat) -> CGFloat { (width * rowHeightRatio * 2).rounded() / 2 }
-  static func verticalInset(width: CGFloat) -> CGFloat { ((width * (rowHeightRatio - keyHeightRatio)) / 2 * 4).rounded() / 4 }
-  /// 按键横向内边距：r2 按 ref3 键宽/节距 0.85 对照模拟器同口径实测，440pt 取 3.5pt（≈ 0.008W，按 0.25pt 取整）。
+  static func rowHeight(width: CGFloat) -> CGFloat { (width * rowHeightRatio * 4).rounded() / 4 }
+  static func insetTop(width: CGFloat) -> CGFloat { (width * insetTopRatio * 4).rounded() / 4 }
+  static func insetBottom(width: CGFloat) -> CGFloat { (width * insetBottomRatio * 4).rounded() / 4 }
+  static func toolbarHeight(width: CGFloat) -> CGFloat { (width * toolbarHeightRatio * 2).rounded() / 2 }
+  /// 按键横向内边距：真机字母键可见宽 82px = 38.26pt、节距 44pt → 每侧 2.875pt（0.00653W，不取整）。
   /// 只缩小按键的可见底板，KeyboardButton 本身仍铺满整个节距，触控热区覆盖键缝。
-  static let horizontalInsetRatio: CGFloat = 3.5 / 440
-  static func horizontalInset(width: CGFloat) -> CGFloat { ((width * horizontalInsetRatio) * 4).rounded() / 4 }
+  static let horizontalInsetRatio: CGFloat = 2.875 / 440
+  static func horizontalInset(width: CGFloat) -> CGFloat { width * horizontalInsetRatio }
   static func cornerRadius(width: CGFloat) -> CGFloat { ((width * cornerRadiusRatio) * 2).rounded() / 2 }
 
-  // 工具栏（App Store as1：以按键节距 0.1W 为尺）
-  /// 圆钮直径 = 胶囊高 ≈ 0.0867W（440pt ≈ 38pt）。
-  static func toolbarButtonDiameter(width: CGFloat) -> CGFloat { (width * 0.0867).rounded() }
-  /// 胶囊宽 ≈ 0.285W（440pt ≈ 125pt；r2 对照 App Store as1 重量）。
-  static func toolbarPillWidth(width: CGFloat) -> CGFloat { (width * 0.285).rounded() }
-  /// 圆钮左边距 = 按键横向内边距 + 0.0236W（即 Q 键左缘再往右 0.0236W；440pt ≈ 13.9pt）。
-  static func toolbarSideMargin(width: CGFloat) -> CGFloat { ((horizontalInset(width: width) + width * 0.0236) * 2).rounded() / 2 }
-  /// 圆钮与胶囊间距 ≈ 0.030W（440pt ≈ 13pt）。
-  static func toolbarSpacing(width: CGFloat) -> CGFloat { (width * 0.030).rounded() }
-  /// 工具栏按钮整体相对工具栏中线下移：r1 为 -0.5（圆钮中心比 as1 高 1.6pt），r2 下移 2pt 后反而低 1.0~1.4pt，取 +0.5。
-  static let toolbarButtonDownShift: CGFloat = 0.5
+  // 工具栏（r3 真机）：左圆钮 x 26–98px、胶囊 124–363px、右 ∨ 844–916px，高均 73px；中心 y 距键盘顶 34.25pt。
+  /// 圆钮直径 = 胶囊高 = ∨ 直径：73px = 34pt（0.0773W）。
+  static func toolbarButtonDiameter(width: CGFloat) -> CGFloat { (width * 34 / 440).rounded() }
+  /// 胶囊宽：240px = 112pt（0.2545W）。
+  static func toolbarPillWidth(width: CGFloat) -> CGFloat { (width * 112 / 440).rounded() }
+  /// 圆钮左边距 / ∨ 右边距：12pt（0.0273W）。
+  static func toolbarSideMargin(width: CGFloat) -> CGFloat { (width * 12 / 440 * 2).rounded() / 2 }
+  /// 圆钮与胶囊间距：12pt。
+  static func toolbarSpacing(width: CGFloat) -> CGFloat { (width * 12 / 440 * 2).rounded() / 2 }
+  /// 按钮中心距工具栏顶 34.25pt，工具栏高 60.5 → 相对中线下移 4pt。
+  static let toolbarButtonDownShift: CGFloat = 4
 }

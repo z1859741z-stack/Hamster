@@ -260,28 +260,34 @@ open class SystemKeyboardLayoutProvider: KeyboardLayoutProvider {
   }
 
   /**
-   豆包风格最下一行宽度（iOS 真机 ref3 量得，连内边距占整行宽度比例）：
-   「123」0.196 |「，。」0.100（与字母键同宽）| 空格 = 剩余（≈0.376）|「中/英」0.110 | 回车 0.218。
-   横屏无参考图沿用旧比例（估值）。不适用时返回 nil，走原有宽度逻辑。
+   豆包风格最下一行宽度（r3 iPhone 16 Pro Max 真机量得，按键缝中线分界、连内边距占整行宽度比例）：
+   「符号」0.1283 |「123」0.1235 |「，。」0.100（与字母键同宽）| 空格 = 剩余（≈0.294）|「中/英」0.1225 | 回车 0.2317。
+   横屏无参考图，按竖屏比例略收（估值）。不适用时返回 nil，走原有宽度逻辑。
    */
   open func doubaoBottomRowWidth(for action: KeyboardAction, row: Int, index: Int, context: KeyboardContext, actions: KeyboardActionRows) -> KeyboardLayoutItemWidth? {
     guard row == 3, row == actions.count - 1, isDoubaoPrimaryKeyboard(context) else { return nil }
     let portrait = isPortrait(context)
     switch action {
     case .space: return .available
-    case .primary: return .percentage(portrait ? 0.218 : 0.17)
+    case .primary: return .percentage(portrait ? 0.2317 : 0.17)
     case .nextKeyboard: return .percentage(portrait ? 0.11 : 0.09)
+    case .keyboardType(.classifySymbolic): return .percentage(portrait ? 0.1283 : 0.11)
     default: break
     }
-    if index == 0 { return .percentage(portrait ? 0.196 : 0.15) }
     if case .character(let char) = action, char == "," { return .percentage(portrait ? 0.1 : 0.09) }
-    if case .keyboardType = action { return .percentage(portrait ? 0.11 : 0.09) }
+    if case .keyboardType = action {
+      // 空格右边的是「中/英」，左边的是「123」。
+      let spaceIndex = actions[row].firstIndex(of: .space) ?? Int.max
+      if index > spaceIndex { return .percentage(portrait ? 0.1225 : 0.09) }
+      return .percentage(portrait ? 0.1235 : 0.11)
+    }
     return nil
   }
 
-  /// 豆包风格最下一行：「123」|（地球）|「，。」| 空格 |「中/英」| 回车。
+  /// 豆包风格最下一行：「符号」|「123」|（地球）|「，。」| 空格 |「中/英」| 回车（r3 真机）。
   open func doubaoBottomActions(for context: KeyboardContext, switchAction: KeyboardAction?) -> KeyboardActions {
     var result = KeyboardActions()
+    result.append(.keyboardType(.classifySymbolic))
     if let action = keyboardSwitchActionForBottomRow(for: context) { result.append(action) }
     if context.needsInputModeSwitchKey { result.append(.nextKeyboard) }
     result.append(.character(","))

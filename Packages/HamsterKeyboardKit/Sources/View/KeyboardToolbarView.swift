@@ -92,12 +92,13 @@ class KeyboardToolbarView: NibLessView {
     let stack = UIStackView(arrangedSubviews: [doubaoMicImageView, doubaoVoiceLabel])
     stack.axis = .horizontal
     stack.alignment = .center
-    stack.spacing = 5
+    // r3 真机：麦克风与文字间可见空隙约 4.7pt。
+    stack.spacing = 3.8
     stack.isUserInteractionEnabled = false
     stack.translatesAutoresizingMaskIntoConstraints = false
     control.addSubview(stack)
     NSLayoutConstraint.activate([
-      stack.centerXAnchor.constraint(equalTo: control.centerXAnchor, constant: -1),
+      stack.centerXAnchor.constraint(equalTo: control.centerXAnchor),
       stack.centerYAnchor.constraint(equalTo: control.centerYAnchor),
     ])
 
@@ -108,7 +109,7 @@ class KeyboardToolbarView: NibLessView {
   }()
 
   lazy var doubaoMicImageView: UIImageView = {
-    // r2 实测 SF mic（18pt）比 as1 窄 3.4pt、矮 1.6pt、笔画偏重，改用代码自绘 16.2×20.4pt。
+    // 代码自绘麦克风，r3 真机约 14.9×18.6pt。
     let view = UIImageView(image: DoubaoGlyphs.micImage())
     view.contentMode = .center
     return view
@@ -116,18 +117,17 @@ class KeyboardToolbarView: NibLessView {
 
   lazy var doubaoVoiceLabel: UILabel = {
     let label = UILabel(frame: .zero)
-    // 17pt；as1 字距约 17.4pt/字，比系统默认宽约 0.6pt，加字距。
-    label.attributedText = NSAttributedString(string: "点击说话", attributes: [.kern: 0.6, .font: UIFont.systemFont(ofSize: 17, weight: .regular)])
-    label.font = UIFont.systemFont(ofSize: 17, weight: .regular)
+    // r3 真机：单字约 13.3pt 宽、字距 15.5pt/字 → 15pt 常规 + 0.5 字距（3.2.1 的 17pt 大 13%）。
+    label.attributedText = NSAttributedString(string: "点击说话", attributes: [.kern: 0.5, .font: UIFont.systemFont(ofSize: 15, weight: .regular)])
+    label.font = UIFont.systemFont(ofSize: 15, weight: .regular)
     return label
   }()
 
-  /// 最右圆形「∨」按钮：收起键盘。
+  /// 最右圆形「∨」按钮：收起键盘（r3 真机：直径 34pt、右边距 12pt，∨ 约 13.5×7.5pt、比圆心低约 0.7pt）。
   lazy var doubaoDismissButton: UIButton = {
     let button = UIButton(type: .custom)
     button.translatesAutoresizingMaskIntoConstraints = false
-    button.setImage(UIImage(systemName: "chevron.down"), for: .normal)
-    button.setPreferredSymbolConfiguration(.init(pointSize: 15, weight: .medium), forImageIn: .normal)
+    button.setImage(DoubaoGlyphs.chevronDownImage(), for: .normal)
     button.layer.cornerRadius = doubaoButtonDiameter / 2
     button.accessibilityLabel = "收起键盘"
     button.addTarget(self, action: #selector(doubaoButtonTouchDown(_:)), for: .touchDown)
@@ -203,10 +203,10 @@ class KeyboardToolbarView: NibLessView {
   override func constructViewHierarchy() {
     addSubview(commonFunctionBar)
     if isDoubaoToolbar {
-      // iOS 版豆包工具栏只有左侧田字钮和「点击说话」（App Store as1，右侧没有 ∨）；
-      // 收起键盘改为在工具栏上向下轻扫（不占位置，保留原有收起功能）。
+      // r3 真机（iOS 26）：左侧田字钮 +「点击说话」胶囊，右侧圆形「∨」收起键盘；工具栏上向下轻扫也能收起。
       commonFunctionBar.addSubview(doubaoMenuButton)
       commonFunctionBar.addSubview(doubaoVoiceButton)
+      commonFunctionBar.addSubview(doubaoDismissButton)
       addSubview(doubaoToastLabel)
       let swipe = UISwipeGestureRecognizer(target: self, action: #selector(dismissKeyboardTouchUpAction))
       swipe.direction = .down
@@ -230,8 +230,8 @@ class KeyboardToolbarView: NibLessView {
     ]
 
     if isDoubaoToolbar {
-      // App Store as1（r2 重量）：圆钮直径 ≈ 0.0867W、左边距 = 按键内边距 + 0.0236W、与胶囊间距 ≈ 0.030W、胶囊宽 ≈ 0.285W；
-      // 按钮整体比工具栏中线低 2pt（竖屏）。
+      // r3 真机：圆钮 / 胶囊 / ∨ 直径 34pt、左右边距 12pt、圆钮与胶囊间距 12pt、胶囊宽 112pt（均按屏宽等比）；
+      // 按钮中心距键盘顶 34.25pt（工具栏中线下移 4pt，竖屏）。
       let d = doubaoButtonDiameter
       let centerOffset: CGFloat = keyboardContext.interfaceOrientation.isLandscape ? 0 : DoubaoMetrics.toolbarButtonDownShift
       constraints.append(contentsOf: [
@@ -244,6 +244,11 @@ class KeyboardToolbarView: NibLessView {
         doubaoVoiceButton.centerYAnchor.constraint(equalTo: doubaoMenuButton.centerYAnchor),
         doubaoVoiceButton.widthAnchor.constraint(equalToConstant: DoubaoMetrics.toolbarPillWidth(width: doubaoWidth)),
         doubaoVoiceButton.heightAnchor.constraint(equalToConstant: d),
+
+        doubaoDismissButton.trailingAnchor.constraint(equalTo: commonFunctionBar.trailingAnchor, constant: -DoubaoMetrics.toolbarSideMargin(width: doubaoWidth)),
+        doubaoDismissButton.centerYAnchor.constraint(equalTo: doubaoMenuButton.centerYAnchor),
+        doubaoDismissButton.widthAnchor.constraint(equalToConstant: d),
+        doubaoDismissButton.heightAnchor.constraint(equalToConstant: d),
 
         doubaoToastLabel.centerYAnchor.constraint(equalTo: centerYAnchor, constant: centerOffset),
         doubaoToastLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
@@ -282,7 +287,7 @@ class KeyboardToolbarView: NibLessView {
       let dark = keyboardContext.hasDarkColorScheme
       let background = DoubaoStyle.toolbarButtonBackground(dark: dark)
       let foreground = DoubaoStyle.toolbarForeground(dark: dark)
-      for view in [doubaoMenuButton, doubaoVoiceButton] as [UIView] {
+      for view in [doubaoMenuButton, doubaoVoiceButton, doubaoDismissButton] as [UIView] {
         view.backgroundColor = background
         view.tintColor = foreground
       }

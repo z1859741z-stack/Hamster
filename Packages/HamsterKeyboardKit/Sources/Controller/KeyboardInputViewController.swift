@@ -38,6 +38,8 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
 
   override open func viewDidLoad() {
     super.viewDidLoad()
+    // 尽早设置（系统可能在首次显示前就读取）；viewWillAppear 里按最新配置再设一次。
+    hasDictationKey = keyboardContext.isDoubaoStyleEnabled
     // setupInitialWidth()
     // setupLocaleObservation()
     // setupNextKeyboardBehavior()
@@ -53,6 +55,9 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     // 每次弹出前同步重读组配置：文件没变就跳过（reload 里按 mtime 判断，约 28ms 省掉），
     // 只有变了才重读，液态玻璃开关等偏好以这次为准；setupRIME 里的异步重读不变（引擎启动那条路还用它）。
     keyboardContext.reloadHamsterConfiguration()
+    // 豆包风格自带「点击说话」：告诉系统本键盘有自己的语音键，Face ID 机型上系统就不在地球键右边再放听写麦克风
+    // （Apple 文档 hasDictationKey；只影响系统那颗按钮，不需要麦克风权限、不联网）。
+    hasDictationKey = keyboardContext.isDoubaoStyleEnabled
     viewWillSetupKeyboard()
     viewWillSyncWithContext()
 

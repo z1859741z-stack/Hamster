@@ -63,15 +63,15 @@ final class DoubaoGlyphView: UIView {
 
   // MARK: - 「，。」
 
-  /// r2 按 iOS 真机 ref3 重量（按 440pt 换算）：「。」外径约 4.9pt、圆心约在键高 0.325 处；
-  /// 「，」整体约 4.0×7.5pt（比 r1 小约 25%、笔画更细），头部圆心约在 0.60 处。
+  /// r3 按 iPhone 16 Pro Max 真机量得（键高 45.25pt）：「。」外径约 4.2pt、圆心在键高 0.335 处；
+  /// 「，」整体约 3.3×6.1pt，顶部在键高 0.598 处（头部圆心约 0.626）。
   private func drawCommaPeriod(in bounds: CGRect, chinese: Bool) {
     let w = bounds.width
     let h = bounds.height
-    let unit = min(h / 47, 1.25)
+    let unit = min(h / 51, 1.25)
 
     // 上：句号
-    let periodCenter = CGPoint(x: w / 2, y: h * 0.325)
+    let periodCenter = CGPoint(x: w / 2, y: h * 0.335)
     let periodColor = DoubaoStyle.periodGlyph(dark: isDark)
     if chinese {
       let ring = UIBezierPath(arcCenter: periodCenter, radius: 1.9 * unit, startAngle: 0, endAngle: .pi * 2, clockwise: true)
@@ -85,8 +85,8 @@ final class DoubaoGlyphView: UIView {
     }
 
     // 下：逗号（圆头 + 向左下弯的尾巴）
-    let r = 1.5 * unit
-    let head = CGPoint(x: w / 2, y: h * 0.60)
+    let r = 1.4 * unit
+    let head = CGPoint(x: w / 2, y: h * 0.626)
     primaryColor.setFill()
     UIBezierPath(arcCenter: head, radius: r, startAngle: 0, endAngle: .pi * 2, clockwise: true).fill()
     let tail = UIBezierPath()
@@ -102,14 +102,12 @@ final class DoubaoGlyphView: UIView {
 
   // MARK: - 空格声波
 
-  /// ref4：5 根竖条，宽约 3pt、中心距约 5pt，高约 4.7 / 6.9 / 13.5 / 7.6 / 4.0pt；
-  /// r2 对照 App Store as3 整体放大约 15%。
+  /// r3 真机（IMG_1388）：5 根竖条，宽约 2.1pt、中心距 4.43pt，高约 5.2 / 8.2 / 14.2 / 8.2 / 5.0pt，
+  /// 整体约 20×14.5pt，居中（3.2.1 的 25.3×15.9pt、条宽 3.3pt 偏大偏粗）。
   private func drawSpaceWave(in bounds: CGRect) {
-    let k: CGFloat = 1.15
-    let heights: [CGFloat] = ([4.7, 6.9, 13.5, 7.6, 4.0] as [CGFloat]).map { $0 * k }
-    let barWidth: CGFloat = 2.9 * k
-    // r2 实测：放大后整体宽 26.7pt 比 App Store as1 的 25.2pt 宽 1.5pt，中心距收到 5.5pt（总宽 ≈ 25.3pt）。
-    let pitch: CGFloat = 5.5
+    let heights: [CGFloat] = [5.2, 8.2, 14.2, 8.2, 5.0]
+    let barWidth: CGFloat = 2.1
+    let pitch: CGFloat = 4.43
     let totalWidth = pitch * CGFloat(heights.count - 1) + barWidth
     let startX = bounds.midX - totalWidth / 2
     DoubaoStyle.spaceWave(dark: isDark).setFill()
@@ -141,39 +139,37 @@ final class DoubaoGlyphView: UIView {
 
   // MARK: - 中/英
 
-  /// r2 按 iOS 真机 ref3 重量（与 App Store as1 一致，旧值来自安卓 ref4）：
-  /// 「中」约 16.5pt 中粗、中心在 (0.355w, 0.40h)；「英」约 13pt 灰色、中心在 (0.645w, 0.62h)；
-  /// 右上「┐」弧线约 x 0.56–0.74、y 0.31–0.45；左下「└」弧线约 x 0.25–0.42、y 0.57–0.71。
+  /// r3 按 iPhone 16 Pro Max 真机量得：整个图形约 21×21pt（3.2.1 的 24.7×24.3pt 大 15%），水平居中、比键中心高约 1pt。
+  /// 以「键中心上移 1pt」为原点（pt）：「中」14pt 中粗、中心 (−5.1, −4.25)；「英」11pt、中心 (+5.1, +5.1)；
+  /// 右上「┐」x +2.1…+8.25、y −7.0…−2.1；左下「└」x −8.65…−2.8、y +3.2…+8.5（3.2.1 位置整体 ×0.85）。
+  /// 「中」不是纯黑 / 纯白（真机最深 42 / 最亮 230）。
   private func drawChineseEnglish(in bounds: CGRect, chineseActive: Bool) {
-    let w = bounds.width
-    let h = bounds.height
+    let cx = bounds.midX
+    let cy = bounds.midY - 1
+    let primary = DoubaoStyle.chineseEnglishPrimary(dark: isDark)
     let secondary = DoubaoStyle.secondaryGlyph(dark: isDark)
 
     let bigText = chineseActive ? "中" : "英"
     let smallText = chineseActive ? "英" : "中"
-    drawCentered(bigText, font: .systemFont(ofSize: 16.5, weight: .semibold), color: primaryColor, center: CGPoint(x: w * 0.355, y: h * 0.40))
-    drawCentered(smallText, font: .systemFont(ofSize: 13, weight: .regular), color: secondary, center: CGPoint(x: w * 0.645, y: h * 0.62))
+    drawCentered(bigText, font: .systemFont(ofSize: 14, weight: .semibold), color: primary, center: CGPoint(x: cx - 5.1, y: cy - 4.25))
+    drawCentered(smallText, font: .systemFont(ofSize: 11, weight: .regular), color: secondary, center: CGPoint(x: cx + 5.1, y: cy + 5.1))
 
-    let lineWidth: CGFloat = 1.1
-    let radius = min(w, h) * 0.07
+    let lineWidth: CGFloat = 1.0
+    let radius: CGFloat = 2.6
 
     let topRight = UIBezierPath()
-    let trStart = CGPoint(x: w * 0.56, y: h * 0.335)
-    let trCorner = CGPoint(x: w * 0.735, y: h * 0.335)
-    let trEnd = CGPoint(x: w * 0.735, y: h * 0.45)
-    topRight.move(to: trStart)
+    let trCorner = CGPoint(x: cx + 8.25, y: cy - 7.0)
+    topRight.move(to: CGPoint(x: cx + 2.1, y: trCorner.y))
     topRight.addLine(to: CGPoint(x: trCorner.x - radius, y: trCorner.y))
     topRight.addQuadCurve(to: CGPoint(x: trCorner.x, y: trCorner.y + radius), controlPoint: trCorner)
-    topRight.addLine(to: trEnd)
+    topRight.addLine(to: CGPoint(x: trCorner.x, y: cy - 2.1))
 
     let bottomLeft = UIBezierPath()
-    let blStart = CGPoint(x: w * 0.255, y: h * 0.575)
-    let blCorner = CGPoint(x: w * 0.255, y: h * 0.70)
-    let blEnd = CGPoint(x: w * 0.42, y: h * 0.70)
-    bottomLeft.move(to: blStart)
+    let blCorner = CGPoint(x: cx - 8.65, y: cy + 8.5)
+    bottomLeft.move(to: CGPoint(x: blCorner.x, y: cy + 3.2))
     bottomLeft.addLine(to: CGPoint(x: blCorner.x, y: blCorner.y - radius))
     bottomLeft.addQuadCurve(to: CGPoint(x: blCorner.x + radius, y: blCorner.y), controlPoint: blCorner)
-    bottomLeft.addLine(to: blEnd)
+    bottomLeft.addLine(to: CGPoint(x: cx - 2.8, y: blCorner.y))
 
     secondary.setStroke()
     for path in [topRight, bottomLeft] {
@@ -224,12 +220,12 @@ enum DoubaoGlyphs {
   }
 
   /// 删除键图标（代码自绘，template 图）：左侧尖头的圆角五边形 + 中间 ×。
-  /// r2 按 iOS 真机 ref3 / App Store as1 量得整体约 24.2×18pt（SF delete.left 是 22.3×19，比例对不上），线宽约 1.9pt。
+  /// r3 按 iPhone 16 Pro Max 真机量得整体约 22×16.8pt（3.2.1 的 24.2×18 大 8%），线宽约 1.6pt。
   static let cachedDeleteImage: UIImage = deleteImage()
 
   /// 「点击说话」里的麦克风（代码自绘，template 图）：胶囊 + U 形托 + 短立杆。
-  /// r2 按 App Store as1 量得约 16.1×20.3pt（SF mic 18pt 只有 12.7×18.7，偏窄偏矮），线宽约 1.6pt。
-  static func micImage(width: CGFloat = 16.2, height: CGFloat = 20.4, lineWidth: CGFloat = 1.6) -> UIImage {
+  /// r3 按 iPhone 16 Pro Max 真机量得约 14.9×18.6pt（3.2.1 的 16.2×20.4 大 9%），线宽约 1.5pt。
+  static func micImage(width: CGFloat = 14.9, height: CGFloat = 18.6, lineWidth: CGFloat = 1.5) -> UIImage {
     let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height))
     let image = renderer.image { context in
       let cg = context.cgContext
@@ -261,7 +257,7 @@ enum DoubaoGlyphs {
     return image.withRenderingMode(.alwaysTemplate)
   }
 
-  static func deleteImage(width: CGFloat = 24.2, height: CGFloat = 18, lineWidth: CGFloat = 1.9) -> UIImage {
+  static func deleteImage(width: CGFloat = 22, height: CGFloat = 16.8, lineWidth: CGFloat = 1.6) -> UIImage {
     let size = CGSize(width: width, height: height)
     let renderer = UIGraphicsImageRenderer(size: size)
     let image = renderer.image { context in
@@ -293,6 +289,25 @@ enum DoubaoGlyphs {
       cg.addLine(to: CGPoint(x: cx + arm, y: cy + arm))
       cg.move(to: CGPoint(x: cx + arm, y: cy - arm))
       cg.addLine(to: CGPoint(x: cx - arm, y: cy + arm))
+      cg.strokePath()
+    }
+    return image.withRenderingMode(.alwaysTemplate)
+  }
+
+  /// 工具栏右侧「∨」收起键盘图标（代码自绘，template 图）：r3 真机约 13.5×7.5pt，线宽约 1.6pt。
+  /// 图上方留 1.4pt 透明，居中放进圆钮后 ∨ 比圆心低 0.7pt。
+  static func chevronDownImage(width: CGFloat = 13.5, height: CGFloat = 7.5, lineWidth: CGFloat = 1.6, topPadding: CGFloat = 1.4) -> UIImage {
+    let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height + topPadding))
+    let image = renderer.image { context in
+      let cg = context.cgContext
+      cg.setStrokeColor(UIColor.black.cgColor)
+      cg.setLineWidth(lineWidth)
+      cg.setLineCap(.round)
+      cg.setLineJoin(.round)
+      let half = lineWidth / 2
+      cg.move(to: CGPoint(x: half, y: topPadding + half))
+      cg.addLine(to: CGPoint(x: width / 2, y: topPadding + height - half))
+      cg.addLine(to: CGPoint(x: width - half, y: topPadding + half))
       cg.strokePath()
     }
     return image.withRenderingMode(.alwaysTemplate)

@@ -41,7 +41,10 @@ public extension KeyboardType {
   func standardButtonText(for context: KeyboardContext) -> String? {
     switch self {
     case .chinese, .chineseNineGrid: return "中"
-    case .classifySymbolic, .classifySymbolicOfLight: return "#+="
+    case .classifySymbolic, .classifySymbolicOfLight:
+      // 豆包风格（iPhone）：最下一行左侧「符号」键（r3 真机）。
+      if context.isDoubaoStyleEnabled, context.deviceType == .phone, !context.isKeyboardFloating { return "符号" }
+      return "#+="
     case .alphabetic: return "ABC"
     case .numeric: return "123"
     case .numericNineGrid: return "123"

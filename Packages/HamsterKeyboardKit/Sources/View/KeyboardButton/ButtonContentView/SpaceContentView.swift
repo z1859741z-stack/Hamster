@@ -106,6 +106,9 @@ class SpaceContentView: NibLessView {
     if keyboardContext.keyboardType.isNumber || !keyboardContext.enableLoadingTextForSpaceButton {
       return false
     }
+    // 豆包风格空格（声波）：不显示弹出时的加载文字 / 方案切换提示。
+    // 3.2.1 深色真机截图里键盘刚弹出 1.5 秒内「空格」加载文字和声波叠在一起，就是这个加载文字。
+    if isDoubaoWaveApplicable { return false }
     return true
   }
 
