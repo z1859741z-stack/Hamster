@@ -65,13 +65,16 @@ class KeyboardToolbarView: NibLessView {
     keyboardContext.isDoubaoStyleEnabled && keyboardContext.deviceType == .phone && !keyboardContext.isKeyboardFloating
   }
 
-  /// 左侧圆形「⌘」按钮：打开仓输入法 App（与原工具栏的应用图标按钮同一动作）。
+  /// 豆包风格几何按竖屏屏宽等比换算（见 DoubaoMetrics）。
+  private var doubaoWidth: CGFloat { keyboardContext.doubaoPortraitWidth }
+  private var doubaoButtonDiameter: CGFloat { DoubaoMetrics.toolbarButtonDiameter(width: doubaoWidth) }
+
+  /// 左侧圆形「田字四叶」按钮（App Store 截图 as1 的四瓣图标，代码自绘）：打开仓输入法 App（与原工具栏的应用图标按钮同一动作）。
   lazy var doubaoMenuButton: UIButton = {
     let button = UIButton(type: .custom)
     button.translatesAutoresizingMaskIntoConstraints = false
-    button.setImage(UIImage(systemName: "command"), for: .normal)
-    button.setPreferredSymbolConfiguration(.init(pointSize: 17, weight: .regular), forImageIn: .normal)
-    button.layer.cornerRadius = DoubaoStyle.toolbarButtonDiameter / 2
+    button.setImage(DoubaoGlyphs.fourPetalImage(side: (doubaoButtonDiameter * 0.49).rounded(), lineWidth: 1.6), for: .normal)
+    button.layer.cornerRadius = doubaoButtonDiameter / 2
     button.accessibilityLabel = "仓输入法设置"
     button.addTarget(self, action: #selector(doubaoButtonTouchDown(_:)), for: .touchDown)
     button.addTarget(self, action: #selector(openHamsterAppTouchUpAction), for: .touchUpInside)
@@ -83,13 +86,13 @@ class KeyboardToolbarView: NibLessView {
   lazy var doubaoVoiceButton: UIControl = {
     let control = UIControl(frame: .zero)
     control.translatesAutoresizingMaskIntoConstraints = false
-    control.layer.cornerRadius = DoubaoStyle.toolbarButtonDiameter / 2
+    control.layer.cornerRadius = doubaoButtonDiameter / 2
     control.accessibilityLabel = "点击说话"
 
     let stack = UIStackView(arrangedSubviews: [doubaoMicImageView, doubaoVoiceLabel])
     stack.axis = .horizontal
     stack.alignment = .center
-    stack.spacing = 5
+    stack.spacing = 3
     stack.isUserInteractionEnabled = false
     stack.translatesAutoresizingMaskIntoConstraints = false
     control.addSubview(stack)
@@ -105,7 +108,7 @@ class KeyboardToolbarView: NibLessView {
   }()
 
   lazy var doubaoMicImageView: UIImageView = {
-    let config = UIImage.SymbolConfiguration(pointSize: 16, weight: .regular)
+    let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
     let view = UIImageView(image: UIImage(systemName: "mic", withConfiguration: config))
     view.contentMode = .center
     return view
@@ -114,7 +117,7 @@ class KeyboardToolbarView: NibLessView {
   lazy var doubaoVoiceLabel: UILabel = {
     let label = UILabel(frame: .zero)
     label.text = "点击说话"
-    label.font = UIFont.systemFont(ofSize: 15, weight: .regular)
+    label.font = UIFont.systemFont(ofSize: 16, weight: .regular)
     return label
   }()
 
@@ -124,7 +127,7 @@ class KeyboardToolbarView: NibLessView {
     button.translatesAutoresizingMaskIntoConstraints = false
     button.setImage(UIImage(systemName: "chevron.down"), for: .normal)
     button.setPreferredSymbolConfiguration(.init(pointSize: 15, weight: .medium), forImageIn: .normal)
-    button.layer.cornerRadius = DoubaoStyle.toolbarButtonDiameter / 2
+    button.layer.cornerRadius = doubaoButtonDiameter / 2
     button.accessibilityLabel = "收起键盘"
     button.addTarget(self, action: #selector(doubaoButtonTouchDown(_:)), for: .touchDown)
     button.addTarget(self, action: #selector(dismissKeyboardTouchUpAction), for: .touchUpInside)
@@ -199,10 +202,14 @@ class KeyboardToolbarView: NibLessView {
   override func constructViewHierarchy() {
     addSubview(commonFunctionBar)
     if isDoubaoToolbar {
+      // iOS 版豆包工具栏只有左侧田字钮和「点击说话」（App Store as1，右侧没有 ∨）；
+      // 收起键盘改为在工具栏上向下轻扫（不占位置，保留原有收起功能）。
       commonFunctionBar.addSubview(doubaoMenuButton)
       commonFunctionBar.addSubview(doubaoVoiceButton)
-      commonFunctionBar.addSubview(doubaoDismissButton)
       addSubview(doubaoToastLabel)
+      let swipe = UISwipeGestureRecognizer(target: self, action: #selector(dismissKeyboardTouchUpAction))
+      swipe.direction = .down
+      commonFunctionBar.addGestureRecognizer(swipe)
       return
     }
     if keyboardContext.displayAppIconButton {
@@ -222,24 +229,19 @@ class KeyboardToolbarView: NibLessView {
     ]
 
     if isDoubaoToolbar {
-      // ref4：圆形按钮直径约 33pt，两侧边距约 12pt，⌘ 与胶囊间距约 11pt；按钮中心比工具栏正中略低约 2pt。
-      let d = DoubaoStyle.toolbarButtonDiameter
-      let centerOffset: CGFloat = keyboardContext.interfaceOrientation.isLandscape ? 0 : 2
+      // App Store as1：圆钮直径 ≈ 0.0867W、左边距 ≈ 0.0357W、与胶囊间距 ≈ 0.043W、胶囊宽 ≈ 0.27W；按钮中心在工具栏正中略偏上（0.49）。
+      let d = doubaoButtonDiameter
+      let centerOffset: CGFloat = keyboardContext.interfaceOrientation.isLandscape ? 0 : -0.5
       constraints.append(contentsOf: [
-        doubaoMenuButton.leadingAnchor.constraint(equalTo: commonFunctionBar.leadingAnchor, constant: DoubaoStyle.toolbarSideMargin),
+        doubaoMenuButton.leadingAnchor.constraint(equalTo: commonFunctionBar.leadingAnchor, constant: DoubaoMetrics.toolbarSideMargin(width: doubaoWidth)),
         doubaoMenuButton.centerYAnchor.constraint(equalTo: commonFunctionBar.centerYAnchor, constant: centerOffset),
         doubaoMenuButton.widthAnchor.constraint(equalToConstant: d),
         doubaoMenuButton.heightAnchor.constraint(equalToConstant: d),
 
-        doubaoVoiceButton.leadingAnchor.constraint(equalTo: doubaoMenuButton.trailingAnchor, constant: DoubaoStyle.toolbarSpacing),
+        doubaoVoiceButton.leadingAnchor.constraint(equalTo: doubaoMenuButton.trailingAnchor, constant: DoubaoMetrics.toolbarSpacing(width: doubaoWidth)),
         doubaoVoiceButton.centerYAnchor.constraint(equalTo: doubaoMenuButton.centerYAnchor),
-        doubaoVoiceButton.widthAnchor.constraint(equalToConstant: DoubaoStyle.toolbarPillWidth),
+        doubaoVoiceButton.widthAnchor.constraint(equalToConstant: DoubaoMetrics.toolbarPillWidth(width: doubaoWidth)),
         doubaoVoiceButton.heightAnchor.constraint(equalToConstant: d),
-
-        doubaoDismissButton.trailingAnchor.constraint(equalTo: commonFunctionBar.trailingAnchor, constant: -DoubaoStyle.toolbarSideMargin),
-        doubaoDismissButton.centerYAnchor.constraint(equalTo: doubaoMenuButton.centerYAnchor),
-        doubaoDismissButton.widthAnchor.constraint(equalToConstant: d),
-        doubaoDismissButton.heightAnchor.constraint(equalToConstant: d),
 
         doubaoToastLabel.centerYAnchor.constraint(equalTo: centerYAnchor, constant: centerOffset),
         doubaoToastLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
@@ -278,7 +280,7 @@ class KeyboardToolbarView: NibLessView {
       let dark = keyboardContext.hasDarkColorScheme
       let background = DoubaoStyle.toolbarButtonBackground(dark: dark)
       let foreground = DoubaoStyle.toolbarForeground(dark: dark)
-      for view in [doubaoMenuButton, doubaoVoiceButton, doubaoDismissButton] as [UIView] {
+      for view in [doubaoMenuButton, doubaoVoiceButton] as [UIView] {
         view.backgroundColor = background
         view.tintColor = foreground
       }

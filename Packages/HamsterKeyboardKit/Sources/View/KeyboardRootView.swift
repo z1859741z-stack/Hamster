@@ -228,9 +228,12 @@ class KeyboardRootView: NibLessView {
   }
 
   /// 液态玻璃（iOS 26 样式）：系统键盘两侧比我们多留约 3.5pt。
-  /// 豆包风格：键盘两侧约 3pt（ref4：最外侧按键距屏幕边 15px≈5.5pt，减去按键自身 2.6pt 内边距）。
+  /// 豆包风格：竖屏两侧不另留边（iOS 真机 ref3：最外侧按键距屏边正好是半个键间空隙，即按键自身内边距）；
+  /// 横屏无参考图，沿用约 3pt（估值）。
   private var glassSideInset: CGFloat {
-    if keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating { return 3 }
+    if keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating {
+      return keyboardContext.interfaceOrientation.isPortrait ? 0 : 3
+    }
     return keyboardContext.isLiquidGlassEnabled ? 3.5 : 0
   }
 

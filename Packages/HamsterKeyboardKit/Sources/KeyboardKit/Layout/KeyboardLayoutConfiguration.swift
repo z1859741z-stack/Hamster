@@ -91,7 +91,7 @@ public extension KeyboardLayoutConfiguration
   {
     // 豆包风格：iPhone 非浮动时用按豆包截图量出的几何（见 doubaoPhone / doubaoPhoneLandscape）。
     if context.isDoubaoStyleEnabled, !context.isKeyboardFloating, context.deviceType == .phone {
-      return context.interfaceOrientation.isPortrait ? .doubaoPhone : .doubaoPhoneLandscape
+      return context.interfaceOrientation.isPortrait ? .doubaoPhone(width: context.doubaoPortraitWidth) : .doubaoPhoneLandscape
     }
     // 液态玻璃（iOS 26 样式）：大屏 iPhone 竖屏（16 Pro Max 是 440×956，原判断只认 428×926）
     // 用 Pro Max 行高 56 / 按键高 45，和系统键盘真机截图一致。
@@ -326,13 +326,16 @@ public extension KeyboardLayoutConfiguration
   static var standardPhoneProMaxLandscapeRowHeight = 40.0
 
   /**
-   豆包风格 iPhone 竖屏：按豆包输入法 iOS 版截图（ref4，1080px 宽，按 393pt 宽屏换算 0.364pt/px）量得：
-   行距 158px≈57.5pt，字母键 92×129px≈33.5×47pt，键间横向空隙 14px≈5pt，纵向空隙 30px≈11pt，圆角约 19px≈7pt。
+   豆包风格 iPhone 竖屏：按 iOS 版真机截图（ref3 430pt 宽、appinn 390pt 宽）按屏宽等比量得，
+   见 DoubaoMetrics：行距 0.1385W、键高 0.1135W、键间空隙 0.014W（最外侧键距屏边半个空隙）、圆角 0.0193W。
+   iPhone 16 Pro Max（440pt）：行高 61、横向内边距 3、纵向内边距 5.25、圆角 8.5。
    */
-  static var doubaoPhone = KeyboardLayoutConfiguration(
-    buttonCornerRadius: 7,
-    buttonInsets: .horizontal(2.6, vertical: 5.25),
-    rowHeight: 57)
+  static func doubaoPhone(width: CGFloat) -> KeyboardLayoutConfiguration {
+    KeyboardLayoutConfiguration(
+      buttonCornerRadius: DoubaoMetrics.cornerRadius(width: width),
+      buttonInsets: .horizontal(DoubaoMetrics.horizontalInset(width: width), vertical: DoubaoMetrics.verticalInset(width: width)),
+      rowHeight: DoubaoMetrics.rowHeight(width: width))
+  }
 
   /// 豆包风格 iPhone 横屏（无横屏参考图，按竖屏比例收窄，估值）。
   static var doubaoPhoneLandscape = KeyboardLayoutConfiguration(

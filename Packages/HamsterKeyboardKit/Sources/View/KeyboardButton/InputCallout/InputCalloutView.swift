@@ -126,6 +126,12 @@ public class InputCalloutView: ShapeView {
     guard let _ = self.superview else { return }
     guard self.frame != .zero, oldFrame != self.frame else { return }
 
+    // 豆包风格：无尖角的圆角矩形浮在按键正上方（豆包设置页「上滑输入」示意图量得）。
+    if keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating {
+      layoutDoubaoCallout()
+      return
+    }
+
     // 将 size 扩大两倍，作为气泡的基础大小
     originButtonBounds = self.bounds
     popBounds = self.bounds.applying(CGAffineTransform(scaleX: 1.6, y: 2))
@@ -143,6 +149,31 @@ public class InputCalloutView: ShapeView {
     boardLayer.path = calloutPath.cgPath
 
     setupAppearance()
+  }
+
+  /// 豆包风格气泡：宽 ≈ 键宽 × 1.45、高 ≈ 键高 × 1.25，底边在按键顶上方约 1.5pt，水平居中（贴边时收回到键盘内），整块圆角矩形。
+  private func layoutDoubaoCallout() {
+    let keyFrame = self.frame
+    let width = (keyFrame.width * DoubaoStyle.calloutWidthScale).rounded()
+    let height = (keyFrame.height * DoubaoStyle.calloutHeightScale).rounded()
+    var x = keyFrame.midX - width / 2
+    if let container = superview {
+      x = min(max(x, 1), container.bounds.width - width - 1)
+    }
+    let y = keyFrame.minY - DoubaoStyle.calloutGap - height
+    self.frame = CGRect(x: x, y: y, width: width, height: height)
+    self.oldFrame = self.frame
+    originButtonBounds = keyFrame
+    popBounds = self.bounds
+
+    label.frame = CGRect(x: 0, y: 0, width: width, height: height)
+    let path = UIBezierPath(roundedRect: self.bounds, cornerRadius: style.callout.cornerRadius)
+    maskShapeLayer.path = path.cgPath
+    boardLayer.path = path.cgPath
+
+    setupAppearance()
+    // 气泡字号比按键大一档（示意图里约为按键字的 1.3 倍）
+    label.font = style.font.font.withSize(max(style.font.font.pointSize, 30))
   }
 
   func setupAppearance() {

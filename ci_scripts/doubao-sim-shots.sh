@@ -91,6 +91,11 @@ cat > "$host_app/Info.plist" <<'PLIST'
   <key>LSRequiresIPhoneOS</key><true/>
   <key>MinimumOSVersion</key><string>15.0</string>
   <key>UIDeviceFamily</key><array><integer>1</integer></array>
+  <key>UISupportedInterfaceOrientations</key><array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+  </array>
   <key>UILaunchScreen</key><dict/>
   <key>UIApplicationSceneManifest</key><dict>
     <key>UIApplicationSupportsMultipleScenes</key><false/>
@@ -122,10 +127,19 @@ codesign --force --sign - --timestamp=none "$host_app"
 xcrun simctl install "$udid" "$app" || { log "install Hamster failed"; exit 0; }
 xcrun simctl install "$udid" "$host_app" || { log "install host failed"; exit 0; }
 
-# 主 App 先跑一次，让它把配置和输入方案部署进共享目录（失败也不要紧，键盘外观不依赖 RIME 部署）。
+# 主 App 先跑一次，让它把配置和输入方案部署进共享目录（失败也不要紧，键盘外观不依赖 RIME 部署；
+# 只有「输入拼音」那几张候选栏截图需要部署好的 RIME）。最多等 300 秒，看到组目录里 Rime/build/*.bin 就继续。
 xcrun simctl launch "$udid" "$app_bundle_id" || true
 sleep 20
 xcrun simctl io "$udid" screenshot --type=png "$out/00-main-app.png" || true
+group_dir="$(xcrun simctl get_app_container "$udid" "$app_bundle_id" group.dev.fuxiao.app.Hamster 2>/dev/null || true)"
+log "group dir: $group_dir"
+for i in $(seq 1 56); do
+  if [ -n "$group_dir" ] && find "$group_dir" -path "*build/*.bin" 2>/dev/null | grep -q .; then log "rime build found after $((20 + i * 5))s"; break; fi
+  sleep 5
+done
+[ -n "$group_dir" ] && find "$group_dir" -maxdepth 3 > "$out/group-tree.txt" 2>&1 || true
+xcrun simctl io "$udid" screenshot --type=png "$out/00b-main-app-after-deploy.png" || true
 xcrun simctl terminate "$udid" "$app_bundle_id" || true
 
 # ---- 启用 Hamster 键盘并设为第一项 ----
@@ -139,17 +153,39 @@ xcrun simctl bootstatus "$udid" -b || true
 sleep 5
 
 shot() {
-  local name="$1" appearance="$2" returnKey="$3"
+  # shot 文件名 外观 回车类型 [宿主输入框预填文字] [横竖屏]
+  local name="$1" appearance="$2" returnKey="$3" text="${4:-}" orientation="${5:-portrait}"
   xcrun simctl ui "$udid" appearance "$appearance" || true
   sleep 2
-  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType "$returnKey" || true
+  local extra=()
+  [ -n "$text" ] && extra+=(-text "$text")
+  [ "$orientation" = "landscape" ] && extra+=(-orientation landscape)
+  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType "$returnKey" ${extra[@]+"${extra[@]}"} || true
   sleep 14
+  if [[ "$text" == *input:* ]]; then sleep 6; fi
   xcrun simctl io "$udid" screenshot --type=png "$out/$name" || true
 }
 
-shot "01-light-search.png" light search
-shot "02-dark-default.png" dark default
-shot "03-light-send.png" light send
+# ⟦doubao-shot:…⟧ 只有 Debug 构建的键盘认识（见 KeyboardInputViewController.applyDoubaoShotStateIfNeeded）。
+T() { printf '⟦doubao-shot:%s⟧' "$1"; }
+shot "01-light-letters-send.png"   light send
+shot "02-dark-letters-default.png" dark  default
+shot "03-light-search.png"         light search
+shot "04-light-shift.png"          light send "$(T shift)"
+shot "05-light-caps.png"           light send "$(T caps)"
+shot "06-light-numeric.png"        light send "$(T numeric)"
+shot "07-dark-numeric.png"         dark  default "$(T numeric)"
+shot "08-light-symbol.png"         light send "$(T symbol)"
+shot "09-dark-symbol.png"          dark  default "$(T symbol)"
+shot "10-light-numeric26.png"      light send "$(T numeric26)"
+shot "11-light-english.png"        light send "$(T english)"
+shot "12-light-press-g.png"        light send "$(T press:g)"
+shot "13-dark-press-g.png"         dark  default "$(T press:g)"
+shot "14-light-composing.png"      light send "$(T input:nihao)"
+shot "15-dark-composing.png"       dark  default "$(T input:nihao)"
+shot "16-light-landscape.png"      light send "" landscape
+shot "17-dark-landscape.png"       dark  default "" landscape
+shot "18-dark-shift.png"           dark  default "$(T shift)"
 xcrun simctl ui "$udid" appearance light || true
 
 # 键盘扩展的日志（排查键盘没出来时用）

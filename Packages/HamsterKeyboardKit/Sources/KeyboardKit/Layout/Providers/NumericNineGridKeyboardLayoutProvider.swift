@@ -28,6 +28,12 @@ open class NumericNineGridKeyboardLayoutProvider: KeyboardLayoutProvider {
     self.keyboardContext = keyboardContext
   }
 
+  /// 豆包风格数字九宫格（c40 截图）：左列划动符号 + 左下「符号」；中间 1-9、「返回」0 空格；
+  /// 右列 ⌫ / . / 回车（回车竖跨最后两行，最后一行右下占位隐藏）。
+  public var isDoubaoLayout: Bool {
+    keyboardContext.isDoubaoStyleEnabled && keyboardContext.deviceType == .phone && !keyboardContext.isKeyboardFloating
+  }
+
   public func keyboardLayout(for context: KeyboardContext) -> KeyboardLayout {
     let inputs = inputRows(for: context)
     let actions = self.actions(for: inputs, context: context)
@@ -143,6 +149,7 @@ open class NumericNineGridKeyboardLayoutProvider: KeyboardLayoutProvider {
     for actions: KeyboardActionRows,
     context: KeyboardContext
   ) -> KeyboardActions {
+    if isDoubaoLayout { return [keyboardReturnAction(for: context)] }
     let action: KeyboardAction = keyboardContext.rightSymbolProcessByRimeOnNineGridOfNumericKeyboard
       ? .characterOfDark("@")
       : .symbolOfDark(.init(char: "@"))
@@ -156,6 +163,7 @@ open class NumericNineGridKeyboardLayoutProvider: KeyboardLayoutProvider {
     for actions: KeyboardActionRows,
     context: KeyboardContext
   ) -> KeyboardActions {
+    if isDoubaoLayout { return [.keyboardType(.classifySymbolicOfLight), .returnLastKeyboard] }
     return [.returnLastKeyboard, .keyboardType(.classifySymbolicOfLight)]
   }
 
@@ -166,12 +174,15 @@ open class NumericNineGridKeyboardLayoutProvider: KeyboardLayoutProvider {
     for actions: KeyboardActionRows,
     context: KeyboardContext
   ) -> KeyboardActions {
+    if isDoubaoLayout { return [.space, .none] }
     return [.space, keyboardReturnAction(for: context)]
   }
 
   /// 最后面一行（空格所在行）小的按钮(如 `Return` 键)的宽度。
   /// 注意：当系统为最后一行添加了更多的按键，则会使用此宽度
   open func smallBottomWidth(for context: KeyboardContext) -> KeyboardLayoutItemWidth {
-    .percentage(keyboardContext.interfaceOrientation.isPortrait ? 0.165 : 0.135)
+    // 豆包风格：左右两列连内边距各占 0.19 行宽（c40：左列 0.187、右列 0.191）。
+    if isDoubaoLayout, keyboardContext.interfaceOrientation.isPortrait { return .percentage(0.19) }
+    return .percentage(keyboardContext.interfaceOrientation.isPortrait ? 0.165 : 0.135)
   }
 }

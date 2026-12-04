@@ -161,3 +161,50 @@ final class DoubaoGlyphView: UIView {
     attributed.draw(at: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2))
   }
 }
+
+/// 豆包风格工具栏用的代码自绘图标（不使用任何豆包素材）。
+enum DoubaoGlyphs {
+  /// 「田字四叶」图标：2×2 四个描边花瓣，每瓣是三个角全圆、朝向中心的一角为小圆角的方块（App Store as1 工具栏左钮的样子）。
+  /// 返回 template 图，颜色由 tintColor 决定。
+  static func fourPetalImage(side: CGFloat, lineWidth: CGFloat) -> UIImage {
+    let size = CGSize(width: side, height: side)
+    let renderer = UIGraphicsImageRenderer(size: size)
+    let image = renderer.image { context in
+      let cg = context.cgContext
+      cg.setStrokeColor(UIColor.black.cgColor)
+      cg.setLineWidth(lineWidth)
+      let gap = side * 0.1
+      let petal = (side - gap) / 2
+      let half = lineWidth / 2
+      let big = petal / 2 - half
+      let small = max(petal * 0.1, 0.5)
+      for (col, row) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+        let origin = CGPoint(x: CGFloat(col) * (petal + gap), y: CGFloat(row) * (petal + gap))
+        let rect = CGRect(origin: origin, size: CGSize(width: petal, height: petal)).insetBy(dx: half, dy: half)
+        // 朝向中心的那个角用小圆角
+        let tl = (col == 1 && row == 1) ? small : big
+        let tr = (col == 0 && row == 1) ? small : big
+        let bl = (col == 1 && row == 0) ? small : big
+        let br = (col == 0 && row == 0) ? small : big
+        cg.addPath(roundedRectPath(rect, tl: tl, tr: tr, br: br, bl: bl))
+        cg.strokePath()
+      }
+    }
+    return image.withRenderingMode(.alwaysTemplate)
+  }
+
+  private static func roundedRectPath(_ r: CGRect, tl: CGFloat, tr: CGFloat, br: CGFloat, bl: CGFloat) -> CGPath {
+    let path = CGMutablePath()
+    path.move(to: CGPoint(x: r.minX + tl, y: r.minY))
+    path.addLine(to: CGPoint(x: r.maxX - tr, y: r.minY))
+    path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.minY + tr), radius: tr)
+    path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - br))
+    path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.maxX - br, y: r.maxY), radius: br)
+    path.addLine(to: CGPoint(x: r.minX + bl, y: r.maxY))
+    path.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.maxY - bl), radius: bl)
+    path.addLine(to: CGPoint(x: r.minX, y: r.minY + tl))
+    path.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.minX + tl, y: r.minY), radius: tl)
+    path.closeSubpath()
+    return path
+  }
+}

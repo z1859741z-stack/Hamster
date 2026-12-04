@@ -70,7 +70,58 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     super.viewDidAppear(animated)
     rebuildKeyboardIfReturnKeyTypeChanged()
 //    viewWillHandleDictationResult()
+    #if DEBUG
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+      self?.applyDoubaoShotStateIfNeeded()
+    }
+    #endif
   }
+
+  #if DEBUG
+  /// 仅 Debug 构建（CI 模拟器对照截图用，Release/IPA 里不存在）：
+  /// 截图宿主在输入框里放「⟦doubao-shot:命令,命令…⟧」，键盘读到后删掉这串字，再切到对应状态，方便逐层截图。
+  /// 命令：numeric（数字九宫格）、numeric26（26 键数字层）、symbol（分类符号）、symbol26（26 键符号层）、
+  /// shift、caps、english、input:拼音（逐键送 RIME）、press:字母（让该键显示按下+气泡）。
+  private func applyDoubaoShotStateIfNeeded() {
+    guard let before = textDocumentProxy.documentContextBeforeInput,
+          let start = before.range(of: "⟦doubao-shot:"),
+          let end = before.range(of: "⟧", range: start.upperBound ..< before.endIndex) else { return }
+    let command = String(before[start.upperBound ..< end.lowerBound])
+    let tokenLength = before[start.lowerBound ..< end.upperBound].count
+    for _ in 0 ..< tokenLength { textDocumentProxy.deleteBackward() }
+    var delay: Double = 0.3
+    for part in command.split(separator: ",").map(String.init) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        self?.applyDoubaoShotCommand(part)
+      }
+      delay += part.hasPrefix("input:") ? 1.5 : 0.6
+    }
+  }
+
+  private func applyDoubaoShotCommand(_ part: String) {
+    switch part {
+    case "numeric": setKeyboardType(.numericNineGrid)
+    case "numeric26": setKeyboardType(.chineseNumeric)
+    case "symbol": setKeyboardType(.classifySymbolic)
+    case "symbol26": setKeyboardType(.chineseSymbolic)
+    case "shift": setKeyboardType(.chinese(.uppercased))
+    case "caps": setKeyboardType(.chinese(.capsLocked))
+    case "english": setKeyboardType(.alphabetic(.lowercased))
+    default:
+      if part.hasPrefix("input:") {
+        for char in part.dropFirst("input:".count) { insertText(String(char)) }
+      } else if part.hasPrefix("press:") {
+        let target = String(part.dropFirst("press:".count))
+        func find(_ view: UIView) -> KeyboardButton? {
+          if let button = view as? KeyboardButton, case .character(let char) = button.item.action, char.lowercased() == target { return button }
+          for sub in view.subviews { if let found = find(sub) { return found } }
+          return nil
+        }
+        if let button = find(view) { button.updateButtonStyle(isPressed: true) }
+      }
+    }
+  }
+  #endif
 
   override open func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()

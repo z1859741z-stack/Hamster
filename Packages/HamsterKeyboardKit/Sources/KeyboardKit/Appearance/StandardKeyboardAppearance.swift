@@ -93,6 +93,20 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
       )
     }
 
+    // 豆包风格：数字九宫格左侧符号列、分类符号面板等用功能键灰底（c40），按下变字母键色。
+    if isDoubaoStyleEnabled {
+      let dark = keyboardContext.hasDarkColorScheme
+      return NonStandardKeyboardStyle(
+        backgroundColor: dark ? DoubaoStyle.darkFunctionKey : DoubaoStyle.lightFunctionKey,
+        pressedBackgroundColor: dark ? DoubaoStyle.darkKey : DoubaoStyle.lightKey,
+        foregroundColor: DoubaoStyle.keyForeground(dark: dark),
+        pressedForegroundColor: DoubaoStyle.keyForeground(dark: dark),
+        borderColor: .clear,
+        shadowColor: DoubaoStyle.keyShadow(dark: dark),
+        cornerRadius: keyboardLayoutConfiguration.buttonCornerRadius
+      )
+    }
+
     let backColor = hamsterUIColor.standardDarkButtonBackground(for: keyboardContext)
     return NonStandardKeyboardStyle(
       backgroundColor: backColor,
@@ -249,10 +263,10 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
       var style = CandidateBarStyle(
         phoneticTextColor: DoubaoStyle.phoneticText(dark: dark),
         phoneticTextFont: UIFont.systemFont(ofSize: 13),
-        preferredCandidateTextColor: textColor,
-        preferredCandidateCommentTextColor: textColor,
+        preferredCandidateTextColor: DoubaoStyle.preferredCandidateText(dark: dark),
+        preferredCandidateCommentTextColor: DoubaoStyle.preferredCandidateText(dark: dark),
         preferredCandidateBackgroundColor: DoubaoStyle.preferredCandidateBackground(dark: dark),
-        preferredCandidateLabelColor: textColor,
+        preferredCandidateLabelColor: DoubaoStyle.preferredCandidateText(dark: dark),
         candidateTextColor: textColor,
         candidateCommentTextColor: DoubaoStyle.phoneticText(dark: dark),
         candidateLabelColor: textColor,
@@ -263,8 +277,8 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
         toolbarButtonBackgroundColor: .clear,
         toolbarButtonPressedBackgroundColor: DoubaoStyle.toolbarButtonPressedBackground(dark: dark)
       )
-      style.preferredCandidateTextFont = UIFont.systemFont(ofSize: size + (DoubaoStyle.preferredCandidateFontSize - DoubaoStyle.candidateFontSize), weight: .medium)
-      style.preferredCandidateCornerRadius = 12
+      style.preferredCandidateTextFont = UIFont.systemFont(ofSize: size + (DoubaoStyle.preferredCandidateFontSize - DoubaoStyle.candidateFontSize))
+      style.preferredCandidateCornerRadius = 8
       return style
     }
 
@@ -373,9 +387,9 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
       style.backgroundColor = dark ? DoubaoStyle.darkKey : DoubaoStyle.lightKey
       style.textColor = DoubaoStyle.keyForeground(dark: dark)
       style.buttonCornerRadius = keyboardLayoutConfiguration.buttonCornerRadius
-      style.cornerRadius = 12
-      style.borderColor = UIColor.black.withAlphaComponent(dark ? 0.4 : 0.12)
-      style.shadowColor = UIColor.black.withAlphaComponent(0.15)
+      style.cornerRadius = 9
+      style.borderColor = UIColor.black.withAlphaComponent(dark ? 0.35 : 0.08)
+      style.shadowColor = UIColor.black.withAlphaComponent(dark ? 0.35 : 0.18)
     }
     return style
   }
@@ -458,6 +472,14 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
 
   /// 豆包风格下这个按键是不是「白键」（字母、空格、，。、中英切换等），否则是灰色功能键。
   private func isDoubaoLightKey(_ action: KeyboardAction) -> Bool {
+    // 数字九宫格（豆包 123 层，c40 截图）：「返回」「0」空格是白键，「符号」与右列 ⌫ / . 是灰键。
+    if keyboardContext.keyboardType.isNumberNineGrid {
+      switch action {
+      case .returnLastKeyboard, .space: return true
+      case .keyboardType: return false
+      default: break
+      }
+    }
     switch action {
     case .space: return true
     case .shift: return action.isUppercasedShiftAction

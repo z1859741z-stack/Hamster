@@ -168,7 +168,7 @@ public class NumericNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
     for row in keyboardRows {
       for button in row {
         // 按键高度约束（高度包含 insets 部分）
-        let buttonHeightConstraint = button.heightAnchor.constraint(equalToConstant: layoutConfig.rowHeight)
+        let buttonHeightConstraint = button.heightAnchor.constraint(equalToConstant: rowSpan(of: button) * layoutConfig.rowHeight)
         buttonHeightConstraint.identifier = "\(button.row)-\(button.column)-button-height"
         // 注意：必须设置高度约束的优先级，Autolayout 会根据此约束自动更新根视图的高度，否则会与系统自动添加的约束冲突，会有错误日志输出。
         buttonHeightConstraint.priority = .defaultHigh
@@ -248,8 +248,16 @@ public class NumericNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
     // 注意：临时变量缓存计算属性的值，避免重复计算
     let layoutConfig = layoutConfig
     dynamicConstraints.forEach {
-      $0.constant = layoutConfig.rowHeight
+      $0.constant = layoutConfig.rowHeight * (($0.firstItem as? KeyboardButton).map { rowSpan(of: $0) } ?? 1)
     }
+  }
+
+  /// 豆包风格：第三行最右（回车）竖跨两行，其余按键一行。
+  private func rowSpan(of button: KeyboardButton) -> CGFloat {
+    guard keyboardLayoutProvider.isDoubaoLayout, button.row == 2,
+          button.row < keyboardRows.count, button.column + 1 == keyboardRows[button.row].count else { return 1 }
+    if case .primary = button.item.action { return 2 }
+    return 1
   }
 }
 

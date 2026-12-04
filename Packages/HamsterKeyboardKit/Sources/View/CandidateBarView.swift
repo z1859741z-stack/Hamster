@@ -133,12 +133,13 @@ public class CandidateBarView: NibLessView {
 
   /// 候选区右边界：豆包风格时接「×」，否则接展开按钮。
   private var candidatesTrailingAnchor: NSLayoutXAxisAnchor {
-    isDoubaoCandidateBar ? clearInputButton.leadingAnchor : controlStateView.leadingAnchor
+    // 豆包输入中（c20 截图）右侧只有展开「∨」，没有「×」（× 只在联想状态出现，本键盘无联想）。
+    controlStateView.leadingAnchor
   }
 
   /// 豆包风格「×」的约束（与展开按钮同高、同顶）。
   private func clearInputButtonConstraints(top: NSLayoutYAxisAnchor, height: CGFloat) -> [NSLayoutConstraint] {
-    guard isDoubaoCandidateBar else { return [] }
+    guard isDoubaoCandidateBar, clearInputButton.superview != nil else { return [] }
     return [
       clearInputButton.topAnchor.constraint(equalTo: top),
       clearInputButton.heightAnchor.constraint(equalToConstant: height),
@@ -182,7 +183,6 @@ public class CandidateBarView: NibLessView {
       addSubview(candidatesArea)
       addSubview(controlStateView)
       if isDoubaoCandidateBar {
-        addSubview(clearInputButton)
         verticalLine.isHidden = true
       }
     } else {

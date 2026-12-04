@@ -260,21 +260,21 @@ open class SystemKeyboardLayoutProvider: KeyboardLayoutProvider {
   }
 
   /**
-   豆包风格最下一行宽度（ref4 量得，占整行宽度比例）：
-   「123」约 0.20 |「，。」约 0.106 | 空格 = 剩余 |「中/英」约 0.11 | 回车约 0.21。
-   不适用时返回 nil，走原有宽度逻辑。
+   豆包风格最下一行宽度（iOS 真机 ref3 量得，连内边距占整行宽度比例）：
+   「123」0.196 |「，。」0.100（与字母键同宽）| 空格 = 剩余（≈0.376）|「中/英」0.110 | 回车 0.218。
+   横屏无参考图沿用旧比例（估值）。不适用时返回 nil，走原有宽度逻辑。
    */
   open func doubaoBottomRowWidth(for action: KeyboardAction, row: Int, index: Int, context: KeyboardContext, actions: KeyboardActionRows) -> KeyboardLayoutItemWidth? {
     guard row == 3, row == actions.count - 1, isDoubaoPrimaryKeyboard(context) else { return nil }
     let portrait = isPortrait(context)
     switch action {
     case .space: return .available
-    case .primary: return .percentage(portrait ? 0.21 : 0.17)
+    case .primary: return .percentage(portrait ? 0.218 : 0.17)
     case .nextKeyboard: return .percentage(portrait ? 0.11 : 0.09)
     default: break
     }
-    if index == 0 { return .percentage(portrait ? 0.2 : 0.15) }
-    if case .character(let char) = action, char == "," { return .percentage(portrait ? 0.106 : 0.09) }
+    if index == 0 { return .percentage(portrait ? 0.196 : 0.15) }
+    if case .character(let char) = action, char == "," { return .percentage(portrait ? 0.1 : 0.09) }
     if case .keyboardType = action { return .percentage(portrait ? 0.11 : 0.09) }
     return nil
   }
