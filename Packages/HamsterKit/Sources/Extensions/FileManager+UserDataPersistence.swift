@@ -136,17 +136,24 @@ public extension FileManager {
       UserDefaults.standard.removeObject(forKey: keyboardRestoreCheckedKey)
     }
     #endif
-    guard !UserDefaults.standard.bool(forKey: keyboardRestoreCheckedKey), AppGroupResolver.isAvailable else { return 0 }
+    guard !UserDefaults.standard.bool(forKey: keyboardRestoreCheckedKey) else { return 0 }
+    guard AppGroupResolver.isAvailable else {
+      Logger.statistics.notice("userdb restore skipped: app group unavailable")
+      return 0
+    }
     let dst = sandboxUserDataDirectory
     let src = appGroupUserDictBackupDirectory
     guard src.standardizedFileURL != dst.standardizedFileURL else { return 0 }
     // 本沙盒已有词库：说明不是新沙盒，以后也不再恢复（防止「清空个人词库」后又被拷回来）。
-    if !rimeUserDictionaryItems(in: dst).isEmpty {
+    let existing = rimeUserDictionaryItems(in: dst)
+    if !existing.isEmpty {
       UserDefaults.standard.set(true, forKey: keyboardRestoreCheckedKey)
+      Logger.statistics.notice("userdb restore not needed: sandbox already has \(existing.count) items")
       return 0
     }
     guard fm.fileExists(atPath: src.path) else {
       UserDefaults.standard.set(true, forKey: keyboardRestoreCheckedKey)
+      Logger.statistics.notice("userdb restore: no app group backup")
       return 0
     }
     var restored = 0

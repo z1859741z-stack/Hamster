@@ -296,7 +296,16 @@ if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
   # 模拟「键盘扩展换了新沙盒」：删掉键盘沙盒里的词库与键盘本机偏好（恢复标记），再弹键盘，应从组里备份恢复。
   kc="$(kb_container)"
   if [ -n "$kc" ] && [ -d "$group_dir/InputSchema/UserDictBackup" ]; then
-    xcrun simctl spawn "$udid" killall -9 HamsterKeyboard 2>/dev/null || true
+    # 键盘进程必须真的退出，下一次弹键盘才是冷启动（恢复只在引擎启动前跑）。
+    # 模拟器里的进程就是宿主 mac 上的进程：simctl spawn killall 在 sim3 里没杀掉（同一 PID 继续用已删的词库），改用宿主 pkill 并确认。
+    xcrun simctl terminate "$udid" "$host_bundle_id" 2>/dev/null || true
+    for i in 1 2 3 4 5; do
+      pkill -9 -f "HamsterKeyboard.appex/HamsterKeyboard" 2>/dev/null || true
+      xcrun simctl spawn "$udid" launchctl list 2>/dev/null | awk '/HamsterKeyboard/ {print $1}' | while read -r pid; do [ "$pid" != "-" ] && kill -9 "$pid" 2>/dev/null; done
+      sleep 2
+      pgrep -f "HamsterKeyboard.appex/HamsterKeyboard" >/dev/null || break
+    done
+    echo "keyboard processes after kill: $(pgrep -f 'HamsterKeyboard.appex/HamsterKeyboard' | tr '\n' ' ')" >> "$out/persist-test.txt"
     rm -rf "$kc"/Documents/Rime/*.userdb
     touch "$kc/Documents/Rime/.debug-reset-restore"
     dump_userdb "simulated-new-container"
@@ -306,6 +315,12 @@ if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
     xcrun simctl terminate "$udid" "$host_bundle_id" || true
     sleep 3
     dump_userdb "after-restore"
+    { echo "-- keyboard sandbox Rime/:"; ls -la "$kc/Documents/Rime" 2>&1 | head -40; } >> "$out/persist-test.txt"
+    if grep -a -q "ni hao" "$kc"/Documents/Rime/rime_ice.userdb/* 2>/dev/null || strings -n 4 "$kc"/Documents/Rime/rime_ice.userdb/* 2>/dev/null | grep -q "ni hao"; then
+      echo "RESTORE-RESULT: PASS (learned word back in new keyboard container)" >> "$out/persist-test.txt"
+    else
+      echo "RESTORE-RESULT: FAIL" >> "$out/persist-test.txt"
+    fi
   else
     echo "no group UserDictBackup (keyboard could not write to group without full access?) - restore test skipped" >> "$out/persist-test.txt"
   fi
