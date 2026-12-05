@@ -370,6 +370,15 @@ extension KeyboardButton {
   private var doubaoLongPressOptions: (options: [DoubaoLongPressCallout.Option], selected: Int)? {
     guard keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating else { return nil }
     let type = keyboardContext.keyboardType
+    // 九宫格（3.2.7，IMG_1434/1435）：字母键「小写… 大写… 数字」，默认选中第一个大写；@# 键「/ - _ @ # . 1」，默认选中 #。
+    if type.isChineseNineGrid, case .chineseNineGrid(let symbol) = item.action {
+      if let titles = KeyboardButton.doubaoNineGridLongPressTitles[symbol.char] {
+        let selected = symbol.char == "@#" ? 4 : symbol.char.count
+        let options: [DoubaoLongPressCallout.Option] = titles.map { DoubaoLongPressCallout.Option(title: $0, isWide: false) }
+        return (options, selected)
+      }
+      return nil
+    }
     guard type.isChinesePrimaryKeyboard || type.isAlphabetic else { return nil }
     guard case .character(let char) = item.action else { return nil }
     if char == "," {
@@ -378,6 +387,20 @@ extension KeyboardButton {
     }
     guard char.count == 1, let first = char.first, first.isASCII, first.isLetter else { return nil }
     return ([.init(title: char.uppercased(), isWide: false), .init(title: char.lowercased(), isWide: false)], 0)
+  }
+
+  static let doubaoNineGridLongPressTitles: [String: [String]] = {
+    var map: [String: [String]] = ["@#": ["/", "-", "_", "@", "#", ".", "1"]]
+    for (letters, digit) in [("ABC", "2"), ("DEF", "3"), ("GHI", "4"), ("JKL", "5"), ("MNO", "6"), ("PQRS", "7"), ("TUV", "8"), ("WXYZ", "9")] {
+      map[letters] = letters.lowercased().map { String($0) } + letters.map { String($0) } + [digit]
+    }
+    return map
+  }()
+
+  /// 九宫格长按横条的样式（无柄）；其余为 26 键弹泡。
+  private var doubaoLongPressStyle: DoubaoLongPressCallout.Style {
+    if keyboardContext.keyboardType.isChineseNineGrid, case .chineseNineGrid = item.action { return .strip }
+    return .bubble
   }
 
   private var doubaoRootView: UIView? {
@@ -393,7 +416,7 @@ extension KeyboardButton {
   func showDoubaoLongPressIfNeeded() -> Bool {
     guard doubaoLongPressCallout == nil, let config = doubaoLongPressOptions, let root = doubaoRootView else { return false }
     removeInputCallout()
-    let callout = DoubaoLongPressCallout(options: config.options, selectedIndex: config.selected, dark: keyboardContext.hasDarkColorScheme)
+    let callout = DoubaoLongPressCallout(options: config.options, selectedIndex: config.selected, dark: keyboardContext.hasDarkColorScheme, style: doubaoLongPressStyle)
     let keyFrame = convert(buttonContentView.frame, to: root)
     let k = keyboardContext.doubaoPortraitWidth / 440
     let vs = DoubaoLayerMetrics.verticalScale(rowHeight: layoutConfig.rowHeight, portraitWidth: keyboardContext.doubaoPortraitWidth)
@@ -417,6 +440,15 @@ extension KeyboardButton {
     guard !cancelled, callout.selectedIndex < callout.options.count else { return }
     let title = callout.options[callout.selectedIndex].title
     let proxy = keyboardContext.textDocumentProxy
+    // 九宫格横条：选中项直接上屏；正在组字时先把首选上屏（估值：豆包这里的组字行为没有参考图）。
+    if case .chineseNineGrid = item.action {
+      if !rimeContext.userInputKey.isEmpty {
+        if let first = rimeContext.suggestions.first { proxy.insertText(first.title) }
+        rimeContext.reset()
+      }
+      proxy.insertText(title)
+      return
+    }
     switch title {
     case "换行":
       if !rimeContext.userInputKey.isEmpty {

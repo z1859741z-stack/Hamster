@@ -45,6 +45,11 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     // setupNextKeyboardBehavior()
     // KeyboardUrlOpener.shared.controller = self
     setupCombineRIMEInput()
+    // 3.2.7：九宫格自动用 t9 方案，回到 26 键切回用户方案。
+    keyboardContext.keyboardTypePublished
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _ in self?.syncRimeSchemaWithKeyboardType() }
+      .store(in: &cancellables)
     // 豆包风格工具箱改了键盘高度 / 键盘类型（键盘本机设置）：重建键盘视图，新行高、新主键盘立刻生效。
     NotificationCenter.default.addObserver(forName: .hamsterDoubaoRebuildKeyboard, object: nil, queue: .main) { [weak self] _ in
       guard let self = self else { return }
@@ -76,6 +81,15 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     // 如果后续有更好的解决方案，可以替换此方案
     view.window?.gestureRecognizers?.forEach {
       $0.delaysTouchesBegan = false
+    }
+  }
+
+  override open func viewWillDisappear(_ animated: Bool) {
+    super.viewWillDisappear(animated)
+    // 3.2.7：键盘收起时把学到的词备份到组里（需要完全访问；内容没变不拷），
+    // 重签后键盘扩展换了沙盒也能恢复。引擎此时空闲，LevelDB 文件是一致的。
+    DispatchQueue.global(qos: .utility).async {
+      FileManager.backupKeyboardUserDictionariesToAppGroup()
     }
   }
 
@@ -141,8 +155,16 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
       if part.hasPrefix("longpress:") {
         var target = String(part.dropFirst("longpress:".count))
         if target == "comma" { target = "," }
+        if target == "at" { target = "@#" }
+        if target == "space" {
+          // 长按空格：进入移动光标模式（与真机长按到时同一入口）。
+          keyboardActionHandler.handle(.press, on: .space)
+          keyboardActionHandler.handle(.longPress, on: .space)
+          return
+        }
         func find(_ view: UIView) -> KeyboardButton? {
           if let button = view as? KeyboardButton, case .character(let char) = button.item.action, char.lowercased() == target { return button }
+          if let button = view as? KeyboardButton, case .chineseNineGrid(let symbol) = button.item.action, symbol.char.lowercased() == target { return button }
           for sub in view.subviews { if let found = find(sub) { return found } }
           return nil
         }
@@ -150,6 +172,11 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
           button.updateButtonStyle(isPressed: true)
           _ = button.showDoubaoLongPressIfNeeded()
         }
+        return
+      }
+      if part.hasPrefix("select:"), let index = Int(part.dropFirst("select:".count)) {
+        // 选第 index 个候选上屏（覆盖安装后词库是否还在的测试用：造一条学习记录）。
+        rimeContext.selectCandidate(index: index)
         return
       }
       if part.hasPrefix("input:") {
@@ -784,6 +811,17 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     //  return
     // }
 
+    // 九宫格「@#」键（3.2.7）：组字中当分词键（送 RIME 分隔符 '），没在组字时直接上屏「@」，
+    // 不进 t9 方案的标点菜单。豆包此键的点按行为没有参考，属估值。
+    if keyboardContext.keyboardType.isChineseNineGrid, text == "@" {
+      if rimeContext.userInputKey.isEmpty {
+        textDocumentProxy.insertText("@")
+      } else if !rimeContext.tryHandleInputText("'") {
+        Logger.statistics.error("nine grid delimiter not handled")
+      }
+      return
+    }
+
     // rime 引擎处理
     let handled = rimeContext.tryHandleInputText(text)
     if !handled {
@@ -1139,6 +1177,7 @@ private extension KeyboardInputViewController {
           // 引擎在跑、build 没变：只重新应用当前方案，
           // 主 App 里切过方案后不用重启键盘也生效。
           let _ = rimeContext.setupRimeInputSchema()
+          await MainActor.run { self.syncRimeSchemaWithKeyboardType() }
           await self.applyKeyboardPreferences(configuration)
           await self.reportPopupLatency(startTime: popupStart, enabled: showPopupLatency)
           return
@@ -1173,6 +1212,7 @@ private extension KeyboardInputViewController {
       let simplifiedModeKey = configuration?.rime?.keyValueOfSwitchSimplifiedAndTraditional ?? ""
       await rimeContext.syncTraditionalSimplifiedChineseMode(simplifiedModeKey: simplifiedModeKey)
 
+      await MainActor.run { self.syncRimeSchemaWithKeyboardType() }
       await self.applyKeyboardPreferences(configuration)
       await self.reportPopupLatency(startTime: popupStart, enabled: showPopupLatency)
     }
@@ -1219,6 +1259,22 @@ private extension KeyboardInputViewController {
       if self?.latencyToastLabel === label {
         self?.latencyToastLabel = nil
       }
+    }
+  }
+
+  /// 九宫格 → t9；中文 26 键 / 自定义键盘 → 用户方案；数字、符号、英文等层不动方案。
+  @MainActor
+  func syncRimeSchemaWithKeyboardType() {
+    let type = keyboardContext.keyboardType
+    var changed = false
+    if type.isChineseNineGrid {
+      changed = rimeContext.syncT9Schema(nineGrid: true)
+    } else if type.isChinesePrimaryKeyboard || type.isCustom {
+      changed = rimeContext.syncT9Schema(nineGrid: false)
+    }
+    // 换方案后 RIME 运行时开关按新方案默认值重置：重新应用 emoji 候选开关。
+    if changed {
+      rimeContext.setEmojiCandidateEnabled(keyboardContext.hamsterConfiguration?.rime?.emojiCandidateEnabled ?? true)
     }
   }
 

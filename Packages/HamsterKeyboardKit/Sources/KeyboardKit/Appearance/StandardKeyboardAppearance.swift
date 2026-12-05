@@ -506,6 +506,8 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
     case .shift: return action.isUppercasedShiftAction
     case .keyboardType(let type):
       if action.isClassifySymbolicOfLight { return true }
+      // 九宫格「123」是白键（深色同字母键灰），3.2.7 按伊森真机 IMG_1430/1431。
+      if keyboardContext.keyboardType.isChineseNineGrid, type.isNumberNineGrid { return true }
       // 中/英切换键在 26 键主键盘上是白键（ref4）；数字/符号层上的「返回」类按键仍是灰色功能键。
       let onPrimary = keyboardContext.keyboardType.isChinesePrimaryKeyboard || keyboardContext.keyboardType.isAlphabetic || keyboardContext.keyboardType.isChineseNineGrid
       return onPrimary && (type.isAlphabetic || type.isChinesePrimaryKeyboard || type.isChineseNineGrid)
@@ -641,7 +643,7 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
       default: break
       }
     }
-    // 豆包风格九宫格：「ABC」等 19pt、「@/.」17pt、「重输」16pt（无真机参考，估值）。
+    // 豆包风格九宫格：「ABC」等 19pt、「@#」19pt、「PQRS」等 17pt、「重输」16pt（无真机参考，估值）。
     if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, keyboardContext.keyboardType.isChineseNineGrid {
       if case .chineseNineGrid(let symbol) = action { return symbol.char.count > 3 ? 17 : 19 }
       if action == .cleanSpellingArea { return 16 }

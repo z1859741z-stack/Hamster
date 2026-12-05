@@ -209,6 +209,16 @@ shot "32-dark-ninegrid.png"        dark  default "$(T ninegrid)"
 shot "33-dark-ninegrid-input.png"  dark  default "$(T ninegrid,input:64426)"
 shot "34-light-symbol.png"         light default "$(T symbol)"
 shot "35-light-numeric.png"        light default "$(T numeric)"
+# r8（3.2.7）：九宫格对照伊森真机 IMG_1430/1431/1434/1435/1436
+shot "42-light-longpress-wxyz.png"   light default "$(T ninegrid,longpress:wxyz)"
+shot "43-light-longpress-at.png"     light default "$(T ninegrid,longpress:at)"
+shot "44-light-ninegrid-cursor.png"  light default "$(T ninegrid,longpress:space)"
+shot "45-dark-longpress-wxyz.png"    dark  default "$(T ninegrid,longpress:wxyz)"
+shot "46-light-ninegrid-input.png"   light default "$(T ninegrid,input:64426)"
+shot "47-light-letters-cursor.png"   light default "$(T longpress:space)"
+shot "48-dark-ninegrid-cursor.png"   dark  default "$(T ninegrid,longpress:space)"
+# 回到 26 键后应切回 rime_ice（nihao 出拼音候选，不是数字）
+shot "49-light-back-to-26-input.png" light default "$(T ninegrid,input:64,english,input:x)"
 # 键盘高度 85%：各层应一起变矮（最后截，截完复原 100%）
 shot "36-dark-h85-letters.png"     dark  default "$(T height:0.85)"
 shot "37-dark-h85-numeric.png"     dark  default "$(T numeric)"
@@ -217,6 +227,75 @@ shot "39-dark-h85-symbol.png"      dark  default "$(T symbol)"
 shot "40-dark-h85-toolbox.png"     dark  default "$(T toolbox)"
 shot "41-dark-h100-reset.png"      dark  default "$(T height:1.0)"
 xcrun simctl ui "$udid" appearance light || true
+
+# ---- r8（3.2.7）：覆盖安装后个人词库是否还在 ----
+# 键盘扩展的沙盒在 mac 上的路径：Containers/Data/PluginKitPlugin/<UUID>（按 metadata plist 里的 identifier 找）。
+if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
+  devroot="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data"
+  kb_container() {
+    for d in "$devroot"/Containers/Data/PluginKitPlugin/*; do
+      m="$d/.com.apple.mobile_container_manager.metadata.plist"
+      [ -f "$m" ] || continue
+      if /usr/libexec/PlistBuddy -c "Print :MCMMetadataIdentifier" "$m" 2>/dev/null | grep -qx "$keyboard_bundle_id"; then echo "$d"; return; fi
+    done
+  }
+  dump_userdb() {
+    local tag="$1" kc; kc="$(kb_container)"
+    {
+      echo "== $tag $(date) container=$kc"
+      [ -n "$kc" ] && find "$kc/Documents/Rime" -maxdepth 3 \( -name "*.userdb" -o -path "*.userdb/*" -o -name "*.userdb.txt" \) -exec ls -ld {} \; 2>/dev/null
+      [ -n "$kc" ] && for f in "$kc"/Documents/Rime/rime_ice.userdb/*; do [ -f "$f" ] && printf '%s\t%s\n' "$(basename "$f")" "$(grep -a -c 'ni hao' "$f" 2>/dev/null)"; done
+      echo "-- group UserDictBackup:"; [ -n "$group_dir" ] && ls -la "$group_dir/InputSchema/UserDictBackup" 2>&1 | head -20
+      echo "-- group custom/settings:"; [ -n "$group_dir" ] && ls -la "$group_dir/InputSchema" 2>&1 | head -30
+    } >> "$out/persist-test.txt" 2>&1
+  }
+  log "persist test: learn a word"
+  xcrun simctl ui "$udid" appearance light || true
+  # 26 键：输入 nihao，选第 3 个候选 → 词库里多一条用户记录
+  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T input:nihao,select:2)" || true
+  sleep 16
+  xcrun simctl io "$udid" screenshot --type=png "$out/50-persist-learned.png" || true
+  xcrun simctl terminate "$udid" "$host_bundle_id" || true
+  sleep 4
+  dump_userdb "after-learn"
+  # 覆盖安装：同一个 App，build 号 +1，重新签名后 simctl install（与真机覆盖安装同一路径，容器保留）
+  for plist in "$app/Info.plist" "$app"/PlugIns/*.appex/Info.plist; do
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 9999" "$plist" || true
+  done
+  for ext in "$app"/PlugIns/*.appex; do
+    name="$(basename "$ext" .appex)"; ent="$root/$name/$name.entitlements"
+    if [ -f "$ent" ]; then codesign --force --sign - --timestamp=none --entitlements "$ent" "$ext" >> "$out/codesign.log" 2>&1; else codesign --force --sign - --timestamp=none "$ext" >> "$out/codesign.log" 2>&1; fi
+  done
+  codesign --force --sign - --timestamp=none --entitlements "$root/Hamster/HamsterDebug.entitlements" "$app" >> "$out/codesign.log" 2>&1 || true
+  xcrun simctl install "$udid" "$app" && log "reinstalled over (build 9999)" || log "reinstall failed"
+  dump_userdb "after-reinstall-before-launch"
+  xcrun simctl launch "$udid" "$app_bundle_id" || true
+  sleep 25
+  xcrun simctl io "$udid" screenshot --type=png "$out/51-persist-main-app.png" || true
+  xcrun simctl terminate "$udid" "$app_bundle_id" || true
+  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T input:nihao)" || true
+  sleep 18
+  xcrun simctl io "$udid" screenshot --type=png "$out/52-persist-after-reinstall.png" || true
+  xcrun simctl terminate "$udid" "$host_bundle_id" || true
+  sleep 4
+  dump_userdb "after-reinstall-and-use"
+  # 模拟「键盘扩展换了新沙盒」：删掉键盘沙盒里的词库与键盘本机偏好（恢复标记），再弹键盘，应从组里备份恢复。
+  kc="$(kb_container)"
+  if [ -n "$kc" ] && [ -d "$group_dir/InputSchema/UserDictBackup" ]; then
+    xcrun simctl spawn "$udid" killall -9 HamsterKeyboard 2>/dev/null || true
+    rm -rf "$kc"/Documents/Rime/*.userdb
+    touch "$kc/Documents/Rime/.debug-reset-restore"
+    dump_userdb "simulated-new-container"
+    xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T input:nihao)" || true
+    sleep 18
+    xcrun simctl io "$udid" screenshot --type=png "$out/53-persist-restored.png" || true
+    xcrun simctl terminate "$udid" "$host_bundle_id" || true
+    sleep 3
+    dump_userdb "after-restore"
+  else
+    echo "no group UserDictBackup (keyboard could not write to group without full access?) - restore test skipped" >> "$out/persist-test.txt"
+  fi
+fi
 
 # 键盘扩展的日志（排查键盘没出来时用）
 xcrun simctl spawn "$udid" log show --last 3m --style compact --predicate 'process CONTAINS "HamsterKeyboard" OR subsystem CONTAINS "Hamster"' > "$out/keyboard-log.txt" 2>&1 || true

@@ -307,6 +307,29 @@ extension SettingsViewModel {
       return
     }
 
+    // 3.2.7：重签后换了 App Group（新组里没有部署产物）→ 自动重新部署一次，键盘才有 build；
+    // 启动时若从旧组 / 沙盒镜像恢复了设置、常用语、词库备份，顺带提示。部署前后都把个人数据镜像到主 App 沙盒。
+    if !UserDefaults.standard.isFirstRunning, !FileManager.appGroupHasDeployedBuild {
+      let note = HamsterAppDependencyContainer.shared.personalDataRestoreNote
+      await ProgressHUD.animate((note.map { $0 + "，" } ?? "") + "检测到应用组变化，正在重新部署……", interaction: false)
+      var configuration = HamsterAppDependencyContainer.shared.configuration
+      do {
+        try rimeViewModel.rimeContext.deployment(configuration: &configuration)
+        HamsterAppDependencyContainer.shared.configuration = configuration
+        await ProgressHUD.success("部署完成", interaction: false, delay: 1.5)
+      } catch {
+        Logger.statistics.error("app group change redeploy error: \(error.localizedDescription)")
+        await ProgressHUD.failed("重新部署失败，请到 RIME 页手动「重新部署」", interaction: false, delay: 3)
+      }
+      // 这次部署已按开关应用了整句语言模型，不用再走下面的 3.2.4 迁移部署。
+      UserDefaults.standard.set(true, forKey: "hamster.grammarModel.deployed.v1")
+      FileManager.mirrorPersonalDataToSandbox()
+      return
+    } else if let note = HamsterAppDependencyContainer.shared.personalDataRestoreNote {
+      await ProgressHUD.success(note, interaction: false, delay: 2)
+    }
+    FileManager.mirrorPersonalDataToSandbox()
+
     // 3.2.4 整句语言模型（默认开）：已装过的设备升级后自动重新部署一次，
     // 让 rime_ice 用上键盘里自带的语法模型；首次安装走下面的首次部署，这里只记标记。
     let grammarMigrationKey = "hamster.grammarModel.deployed.v1"

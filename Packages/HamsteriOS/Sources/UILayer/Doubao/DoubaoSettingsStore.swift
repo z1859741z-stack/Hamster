@@ -93,6 +93,8 @@ enum DoubaoSettingsStore {
     setRime(\.userDictionaryResetToken, UUID().uuidString)
     var removed = FileManager.removeRimeUserDictionaries(in: FileManager.sandboxUserDataDirectory)
     removed += FileManager.removeRimeUserDictionaries(in: FileManager.appGroupUserDataDirectoryURL)
+    // 3.2.7：词库备份（组里与主 App 镜像）一起删，免得以后被恢复回来。
+    FileManager.removeUserDictionaryBackups()
     return removed
   }
 

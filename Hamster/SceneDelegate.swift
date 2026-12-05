@@ -121,6 +121,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate, UISceneDelegate {
   }
 
   func sceneDidEnterBackground(_ scene: UIScene) {
+    // 3.2.7：进后台时把组里的个人数据（设置、常用语、词库备份）镜像到主 App 沙盒，重签换组后可恢复。
+    DispatchQueue.global(qos: .utility).async {
+      FileManager.mirrorPersonalDataToSandbox()
+    }
     // Called as the scene transitions from the foreground to the background.
     // Use this method to save data, release shared resources, and store enough scene-specific state information
     // to restore the scene back to its current state.

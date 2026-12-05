@@ -17,18 +17,24 @@ final class DoubaoLongPressCallout: UIView {
     let isWide: Bool
   }
 
+  /// bubble：26 键带「柄」的弹泡；strip：九宫格长按（3.2.7，IMG_1434/1435）——无柄的白色横条，
+  /// 以按键中心居中、夹在键盘左右边内，底边离按键顶 5.1pt。
+  enum Style { case bubble, strip }
+
   let options: [Option]
   private(set) var selectedIndex: Int
   private let dark: Bool
+  private let style: Style
   private let shape = CAShapeLayer()
   private let selection = UIView()
   private var labels: [UILabel] = []
   private var cellFrames: [CGRect] = []
 
-  init(options: [Option], selectedIndex: Int, dark: Bool) {
+  init(options: [Option], selectedIndex: Int, dark: Bool, style: Style = .bubble) {
     self.options = options
     self.selectedIndex = selectedIndex
     self.dark = dark
+    self.style = style
     super.init(frame: .zero)
     isUserInteractionEnabled = false
     layer.addSublayer(shape)
@@ -45,7 +51,7 @@ final class DoubaoLongPressCallout: UIView {
       let label = UILabel()
       label.text = option.title
       label.textAlignment = .center
-      label.font = UIFont.systemFont(ofSize: option.isWide || option.title.count > 1 ? DoubaoLayerMetrics.calloutWordFontSize : DoubaoLayerMetrics.calloutLetterFontSize)
+      label.font = UIFont.systemFont(ofSize: style == .strip ? DoubaoLayerMetrics.stripFontSize : (option.isWide || option.title.count > 1 ? DoubaoLayerMetrics.calloutWordFontSize : DoubaoLayerMetrics.calloutLetterFontSize))
       addSubview(label)
       labels.append(label)
     }
@@ -56,6 +62,10 @@ final class DoubaoLongPressCallout: UIView {
 
   /// 按按键可见框（在宿主视图坐标里）摆放；k = 屏宽/440，vs = 竖向缩放。
   func place(keyFrame: CGRect, cornerRadius: CGFloat, in container: CGRect, k: CGFloat, vs: CGFloat) {
+    if style == .strip {
+      placeStrip(keyFrame: keyFrame, in: container, k: k, vs: vs)
+      return
+    }
     let padding = DoubaoLayerMetrics.calloutPadding * k
     let spacing = DoubaoLayerMetrics.calloutSpacing * k
     let isLetterCallout = options.allSatisfy { $0.title.count == 1 && ($0.title.first?.isLetter ?? false) }
@@ -87,6 +97,34 @@ final class DoubaoLongPressCallout: UIView {
     cellFrames = widths.map { width in
       defer { x += width + spacing }
       return CGRect(x: x, y: localBody.midY - cellHeight / 2, width: width, height: cellHeight)
+    }
+    for (label, cell) in zip(labels, cellFrames) {
+      label.frame = cell.offsetBy(dx: DoubaoLayerMetrics.inkCenteringOffset(for: label.text ?? "", size: label.font.pointSize), dy: 0)
+    }
+    selection.layer.cornerRadius = DoubaoLayerMetrics.calloutCellCornerRadius * k
+    updateSelection()
+  }
+
+  /// 九宫格横条（IMG_1434 WXYZ：w x y z W X Y Z 9；IMG_1435 @#：/ - _ @ # . 1）。
+  /// 943px 宽图量得：条高 111px、格距 59.5px、格宽 59px、格高 77px、左右内边距约 20px、离屏边 ≥9px、底边离按键顶 11px。
+  private func placeStrip(keyFrame: CGRect, in container: CGRect, k: CGFloat, vs: CGFloat) {
+    let padding = DoubaoLayerMetrics.stripPadding * k
+    let pitch = DoubaoLayerMetrics.stripCellPitch * k
+    let cellWidth = DoubaoLayerMetrics.stripCellWidth * k
+    let bodyWidth = padding * 2 + pitch * CGFloat(options.count)
+    let bodyHeight = DoubaoLayerMetrics.stripHeight * vs
+    let margin = DoubaoLayerMetrics.stripScreenMargin * k
+    var bodyX = keyFrame.midX - bodyWidth / 2
+    bodyX = min(max(bodyX, container.minX + margin), container.maxX - margin - bodyWidth)
+    let body = CGRect(x: bodyX, y: keyFrame.minY - DoubaoLayerMetrics.stripGap * vs - bodyHeight, width: bodyWidth, height: bodyHeight)
+    frame = body
+    let local = CGRect(origin: .zero, size: body.size)
+    shape.path = UIBezierPath(roundedRect: local, cornerRadius: DoubaoLayerMetrics.stripCornerRadius * k).cgPath
+    shape.frame = bounds
+    if dark { shape.fillColor = DoubaoLayerMetrics.stripBackground(dark: true).cgColor }
+    let cellHeight = DoubaoLayerMetrics.stripCellHeight * vs
+    cellFrames = (0 ..< options.count).map { i in
+      CGRect(x: padding + pitch * CGFloat(i) + (pitch - cellWidth) / 2, y: (bodyHeight - cellHeight) / 2, width: cellWidth, height: cellHeight)
     }
     for (label, cell) in zip(labels, cellFrames) {
       label.frame = cell.offsetBy(dx: DoubaoLayerMetrics.inkCenteringOffset(for: label.text ?? "", size: label.font.pointSize), dy: 0)

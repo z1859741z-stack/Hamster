@@ -84,6 +84,10 @@ public class RimeContext {
   /// 注意：只保存最近一次选择的拼音和拼音开始位置及长度
   public lazy var selectCandidatePinyin: (String, Int, Int)? = nil
 
+  /// 3.2.7：当前键盘是否想用 t9（九宫格）方案；t9 方案此刻是否已选上。
+  public var wantsT9Schema = false
+  public private(set) var t9SchemaActive = false
+
   /// 字母模式（中/英切换）。@Published 供空格键等视图实时跟随；其余 @Published 同样是 @MainActor。
   @MainActor @Published
   public var asciiMode: Bool = false
@@ -216,6 +220,11 @@ public extension RimeContext {
       }
     }
 
+    // 3.2.7：键盘沙盒是新的（新装 / 重签后键盘扩展换了沙盒）而组里有词库备份时，先把学到的词拷回来。
+    if !hasFullAccess {
+      FileManager.restoreKeyboardUserDictionariesIfNeeded()
+    }
+
     // 整句语言模型：user_data_dir 里放指向键盘包内 .gram 的符号链接（只读 mmap，不复制）。
     FileManager.linkBundledGrammarModel(into: hasFullAccess ? FileManager.appGroupUserDataDirectoryURL : FileManager.sandboxUserDataDirectory)
 
@@ -244,6 +253,14 @@ public extension RimeContext {
   /// 注意：仅用于键盘扩展调用
   func shutdown() {
     Rime.shared.shutdown()
+  }
+
+  /// 部署时 schema_list 只留雾凇全拼 rime_ice；3.2.7 起再加上九宫格用的 t9（有这个方案文件时）。
+  /// t9 必须在 schema_list 里才会被编译进 build，键盘才能切过去。
+  static func deployedSchemaIds(available: [RimeSchema]) -> [String] {
+    var ids = ["rime_ice"]
+    if available.contains(where: { $0.schemaId == t9SchemaId }) { ids.append(t9SchemaId) }
+    return ids
   }
 
   /// RIME 部署
@@ -306,7 +323,7 @@ public extension RimeContext {
       if createDefaultCustomFileHandle {
         // 只保留雾凇全拼一个方案。以前这里写全部方案，
         // 后面取 schemas[0]（字母排序）就落到了 double_pinyin。
-        let result = Rime.shared.selectRimeSchemas(["rime_ice"])
+        let result = Rime.shared.selectRimeSchemas(Self.deployedSchemaIds(available: schemas))
         if !result {
           Logger.statistics.warning("rime set select rime schemas false")
         } else {
@@ -323,9 +340,10 @@ public extension RimeContext {
 
     // 已部署过的设备：schema_list 里还留着双拼等方案时，把它收成仅 rime_ice。
     // 第一次部署分支里已经写过时，这里直接跳过，不再重复全量重编。
-    if schemas.map({ $0.schemaId }) != ["rime_ice"],
+    let targetSchemaIds = Self.deployedSchemaIds(available: Rime.shared.getAvailableRimeSchemas())
+    if schemas.map({ $0.schemaId }).sorted() != targetSchemaIds.sorted(),
        Rime.shared.getAvailableRimeSchemas().contains(where: { $0.schemaId == "rime_ice" }) {
-      if Rime.shared.selectRimeSchemas(["rime_ice"]) {
+      if Rime.shared.selectRimeSchemas(targetSchemaIds) {
         // 写完 schema_list 需要重新编译方案词库文件
         Rime.shared.shutdown()
         Rime.shared.start(Rime.createTraits(
@@ -469,6 +487,16 @@ public extension RimeContext {
   /// 当前方案若选不上（build 里没有），就落到 rime_ice，不再静默退回 ASCII。
   /// 返回选中的方案 ID 与 selectSchema 是否成功。
   func setupRimeInputSchema() -> (schemaId: String?, ok: Bool) {
+    // 3.2.7：九宫格键盘自动用雾凇「中文九键」t9 方案（数字键码 2–9 → 拼音），
+    // 不改用户选的当前方案（currentSchema），离开九宫格时切回。
+    if wantsT9Schema {
+      if Rime.shared.setSchema(Self.t9SchemaId) {
+        t9SchemaActive = true
+        return (Self.t9SchemaId, true)
+      }
+      Logger.statistics.error("rime set t9 schema failed (not deployed?)")
+    }
+    t9SchemaActive = false
     var candidates: [RimeSchema] = []
     if let currentSchema {
       candidates.append(currentSchema)
@@ -494,6 +522,20 @@ public extension RimeContext {
     }
     Logger.statistics.error("rime set schema failed, tried: \(candidates.map { $0.schemaId })")
     return (candidates.first?.schemaId, false)
+  }
+
+  static let t9SchemaId = "t9"
+
+  /// 九宫格键盘出现/离开时调用：需要时在 t9 与用户方案之间切换（会清掉正在组的拼音）。
+  /// 引擎没跑时只记下意向，start() 里 setupRimeInputSchema 会照此选方案。
+  @MainActor
+  @discardableResult
+  func syncT9Schema(nineGrid: Bool) -> Bool {
+    wantsT9Schema = nineGrid
+    guard isRunning, nineGrid != t9SchemaActive else { return false }
+    if !userInputKey.isEmpty { reset() }
+    _ = setupRimeInputSchema()
+    return true
   }
 
   /// 切换最近一次输入方案

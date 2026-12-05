@@ -120,10 +120,17 @@ open class HamsterAppDependencyContainer {
     }
   }
 
+  /// 启动时从旧组 / 镜像恢复了哪些个人数据（给启动提示用；没恢复为 nil）。
+  public private(set) var personalDataRestoreNote: String?
+
   private init() {
     // 创建 long-lived 属性
     self.rimeContext = RimeContext()
     self.mainViewModel = MainViewModel()
+
+    // 3.2.7：重签后 App Group 换了（设置、常用语、词库备份都在组里）时，先从旧组 / 主 App 沙盒镜像补回来，
+    // 再读配置。只补缺，不覆盖。
+    self.personalDataRestoreNote = FileManager.restorePersonalDataIfNeeded()
 
     // 判断应用是否首次运行
     // 注意: 首次运行标志（UserDefaults.standard.isFirstRunning）在 SettingsViewModel 的 loadAppData() 方法内重置
@@ -139,6 +146,11 @@ open class HamsterAppDependencyContainer {
         try HamsterConfigurationRepositories.shared.saveToUserDefaultsOnDefault(hamsterConfiguration)
 
         self.configuration = hamsterConfiguration
+        // 3.2.7：主 App 沙盒是新的（首次运行标志在沙盒里）但组里已有以前保存的配置（重签换了主 App 容器而组没变）：
+        // 沿用组里的配置，不用默认值盖掉。
+        if let saved = try? HamsterConfigurationRepositories.shared.loadFromUserDefaults() {
+          self.configuration = saved
+        }
 
       } catch {
         self.configuration = HamsterConfiguration()
