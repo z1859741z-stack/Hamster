@@ -165,7 +165,10 @@ public struct KeyboardConfiguration: Codable, Hashable {
   /// 快捷格式输入：中文与数字/英文之间自动加空格（3.2.5，默认关）
   public var autoSpaceBetweenCJKAndAlnum: Bool?
 
-  public init(useKeyboardType: String? = nil, disableSwipeLabel: Bool? = nil, upSwipeOnLeft: Bool? = nil, swipeLabelUpAndDownLayout: Bool? = nil, swipeLabelUpAndDownIrregularLayout: Bool? = nil, displayButtonBubbles: Bool? = nil, enableKeySounds: Bool? = nil, enableHapticFeedback: Bool? = nil, hapticFeedbackIntensity: Int? = nil, displaySemicolonButton: Bool? = nil, displayClassifySymbolButton: Bool? = nil, displaySpaceLeftButton: Bool? = nil, spaceLeftButtonProcessByRIME: Bool? = nil, keyValueOfSpaceLeftButton: String? = nil, displaySpaceRightButton: Bool? = nil, spaceRightButtonProcessByRIME: Bool? = nil, keyValueOfSpaceRightButton: String? = nil, displayChineseEnglishSwitchButton: Bool? = nil, chineseEnglishSwitchButtonIsOnLeftOfSpaceButton: Bool? = nil, enableNineGridOfNumericKeyboard: Bool? = nil, numberKeyProcessByRimeOnNineGridOfNumericKeyboard: Bool? = nil, leftSymbolProcessByRimeOnNineGridOfNumericKeyboard: Bool? = nil, rightSymbolProcessByRimeOnNineGridOfNumericKeyboard: Bool? = nil, symbolsOfGridOfNumericKeyboard: [String]? = nil, lockShiftState: Bool? = nil, enableEmbeddedInputMode: Bool? = nil, widthOfOneHandedKeyboard: Int? = nil, symbolsOfCursorBack: [String]? = nil, symbolsOfReturnToMainKeyboard: [String]? = nil, symbolsOfChineseNineGridKeyboard: [String]? = nil, pairsOfSymbols: [String]? = nil, enableSymbolKeyboard: Bool? = nil, lockForSymbolKeyboard: Bool? = nil, enableColorSchema: Bool? = nil, useColorSchemaForLight: String? = nil, useColorSchemaForDark: String? = nil, colorSchemas: [KeyboardColorSchema]? = nil, enableLoadingTextForSpaceButton: Bool? = nil, loadingTextForSpaceButton: String? = nil, labelTextForSpaceButton: String? = nil, showCurrentInputSchemaNameForSpaceButton: Bool? = nil, showCurrentInputSchemaNameOnLoadingTextForSpaceButton: Bool? = nil, showUppercasedCharacterOnChineseKeyboard: Bool? = nil, enableButtonUnderBorder: Bool? = nil, showPopupLatency: Bool? = nil, liquidGlassStyle: Bool? = nil, doubaoStyle: Bool? = nil, keyboardHeightScale: Double? = nil, autoSpaceBetweenCJKAndAlnum: Bool? = nil) {
+  /// 3.2.8：26 键字母键上滑/下滑输入符号（及键帽角标）。默认关（nil 视为关），防误触。
+  public var enableLetterKeySwipe: Bool?
+
+  public init(useKeyboardType: String? = nil, disableSwipeLabel: Bool? = nil, upSwipeOnLeft: Bool? = nil, swipeLabelUpAndDownLayout: Bool? = nil, swipeLabelUpAndDownIrregularLayout: Bool? = nil, displayButtonBubbles: Bool? = nil, enableKeySounds: Bool? = nil, enableHapticFeedback: Bool? = nil, hapticFeedbackIntensity: Int? = nil, displaySemicolonButton: Bool? = nil, displayClassifySymbolButton: Bool? = nil, displaySpaceLeftButton: Bool? = nil, spaceLeftButtonProcessByRIME: Bool? = nil, keyValueOfSpaceLeftButton: String? = nil, displaySpaceRightButton: Bool? = nil, spaceRightButtonProcessByRIME: Bool? = nil, keyValueOfSpaceRightButton: String? = nil, displayChineseEnglishSwitchButton: Bool? = nil, chineseEnglishSwitchButtonIsOnLeftOfSpaceButton: Bool? = nil, enableNineGridOfNumericKeyboard: Bool? = nil, numberKeyProcessByRimeOnNineGridOfNumericKeyboard: Bool? = nil, leftSymbolProcessByRimeOnNineGridOfNumericKeyboard: Bool? = nil, rightSymbolProcessByRimeOnNineGridOfNumericKeyboard: Bool? = nil, symbolsOfGridOfNumericKeyboard: [String]? = nil, lockShiftState: Bool? = nil, enableEmbeddedInputMode: Bool? = nil, widthOfOneHandedKeyboard: Int? = nil, symbolsOfCursorBack: [String]? = nil, symbolsOfReturnToMainKeyboard: [String]? = nil, symbolsOfChineseNineGridKeyboard: [String]? = nil, pairsOfSymbols: [String]? = nil, enableSymbolKeyboard: Bool? = nil, lockForSymbolKeyboard: Bool? = nil, enableColorSchema: Bool? = nil, useColorSchemaForLight: String? = nil, useColorSchemaForDark: String? = nil, colorSchemas: [KeyboardColorSchema]? = nil, enableLoadingTextForSpaceButton: Bool? = nil, loadingTextForSpaceButton: String? = nil, labelTextForSpaceButton: String? = nil, showCurrentInputSchemaNameForSpaceButton: Bool? = nil, showCurrentInputSchemaNameOnLoadingTextForSpaceButton: Bool? = nil, showUppercasedCharacterOnChineseKeyboard: Bool? = nil, enableButtonUnderBorder: Bool? = nil, showPopupLatency: Bool? = nil, liquidGlassStyle: Bool? = nil, doubaoStyle: Bool? = nil, keyboardHeightScale: Double? = nil, autoSpaceBetweenCJKAndAlnum: Bool? = nil, enableLetterKeySwipe: Bool? = nil) {
     self.useKeyboardType = useKeyboardType
     self.disableSwipeLabel = disableSwipeLabel
     self.upSwipeOnLeft = upSwipeOnLeft
@@ -215,6 +218,7 @@ public struct KeyboardConfiguration: Codable, Hashable {
     self.doubaoStyle = doubaoStyle
     self.keyboardHeightScale = keyboardHeightScale
     self.autoSpaceBetweenCJKAndAlnum = autoSpaceBetweenCJKAndAlnum
+    self.enableLetterKeySwipe = enableLetterKeySwipe
   }
 
   public init(from decoder: Decoder) throws {
@@ -268,6 +272,7 @@ public struct KeyboardConfiguration: Codable, Hashable {
     self.doubaoStyle = try container.decodeIfPresent(Bool.self, forKey: .doubaoStyle)
     self.keyboardHeightScale = try container.decodeIfPresent(Double.self, forKey: .keyboardHeightScale)
     self.autoSpaceBetweenCJKAndAlnum = try container.decodeIfPresent(Bool.self, forKey: .autoSpaceBetweenCJKAndAlnum)
+    self.enableLetterKeySwipe = try container.decodeIfPresent(Bool.self, forKey: .enableLetterKeySwipe)
   }
 
   enum CodingKeys: CodingKey {
@@ -320,6 +325,7 @@ public struct KeyboardConfiguration: Codable, Hashable {
     case doubaoStyle
     case keyboardHeightScale
     case autoSpaceBetweenCJKAndAlnum
+    case enableLetterKeySwipe
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -373,5 +379,6 @@ public struct KeyboardConfiguration: Codable, Hashable {
     try container.encodeIfPresent(self.doubaoStyle, forKey: .doubaoStyle)
     try container.encodeIfPresent(self.keyboardHeightScale, forKey: .keyboardHeightScale)
     try container.encodeIfPresent(self.autoSpaceBetweenCJKAndAlnum, forKey: .autoSpaceBetweenCJKAndAlnum)
+    try container.encodeIfPresent(self.enableLetterKeySwipe, forKey: .enableLetterKeySwipe)
   }
 }

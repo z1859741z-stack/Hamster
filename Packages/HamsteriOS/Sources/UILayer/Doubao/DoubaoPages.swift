@@ -222,6 +222,13 @@ final class DoubaoLayoutDisplayViewController: DoubaoFormViewController {
     }
     addCard([candidateHeader, DoubaoSliderRow(slider: candidateSlider, top: 2, bottom: 12)], spacingAfter: 24)
 
+    addGroupTitle("按键")
+    addCard([
+      DoubaoSwitchRow(title: "字母键上下滑输入符号", subtitle: "关闭时字母键只按点按输入，不显示角标，快打不误触", isOn: DoubaoSettingsStore.letterKeySwipe) { on in
+        DoubaoSettingsStore.letterKeySwipe = on
+      },
+    ], spacingAfter: 24)
+
     addGroupTitle("更多")
     let colorEnabled = HamsterAppDependencyContainer.shared.settingsViewModel.enableColorSchema
     addCard([

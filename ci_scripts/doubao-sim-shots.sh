@@ -228,6 +228,103 @@ shot "40-dark-h85-toolbox.png"     dark  default "$(T toolbox)"
 shot "41-dark-h100-reset.png"      dark  default "$(T height:1.0)"
 xcrun simctl ui "$udid" appearance light || true
 
+# ---- r9（3.2.8）：符号页点一个符号自动回打字键盘；123 不回；⌫ 不回；字母键上滑默认关 ----
+shot "60-light-symtap-26.png"        light default "$(T chinese,symbol,symtap:cat1,symtap:？)"
+shot "61-light-symtap-9.png"         light default "$(T ninegrid,symbol,symtap:cat1,symtap:？)"
+shot "62-light-symquick.png"         light default "$(T chinese,symbol,quicktap:！)"
+shot "63-light-numquick-stays.png"   light default "$(T chinese,numeric,quicktap:？)"
+shot "64-light-symdelete-stays.png"  light default "$(T chinese,symbol,symtap:cat1,symtap:delete)"
+shot "65-light-swipeup-a-off.png"    light default "$(T chinese,swipeup:a,swipeup:q,swipedown:e)"
+shot "66-light-letters-nohints.png"  light default "$(T chinese)"
+
+# ---- r9（3.2.8）：模拟 3.2.6 → 新版覆盖安装（组里 build 没有 t9、schema_list 只有 rime_ice），不手动部署 ----
+if [ "${DOUBAO_T9_UPGRADE_TEST:-1}" = "1" ]; then
+  devroot="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data"
+  gd=""
+  for d in "$devroot"/Containers/Shared/AppGroup/*; do
+    m="$d/.com.apple.mobile_container_manager.metadata.plist"
+    if [ -f "$m" ] && /usr/libexec/PlistBuddy -c "Print :MCMMetadataIdentifier" "$m" 2>/dev/null | grep -qx "group.dev.fuxiao.app.Hamster"; then gd="$d"; fi
+  done
+  app_dc=""
+  for d in "$devroot"/Containers/Data/Application/*; do
+    m="$d/.com.apple.mobile_container_manager.metadata.plist"
+    if [ -f "$m" ] && /usr/libexec/PlistBuddy -c "Print :MCMMetadataIdentifier" "$m" 2>/dev/null | grep -qx "$app_bundle_id"; then app_dc="$d"; fi
+  done
+  kb_dc=""
+  for d in "$devroot"/Containers/Data/PluginKitPlugin/*; do
+    m="$d/.com.apple.mobile_container_manager.metadata.plist"
+    if [ -f "$m" ] && /usr/libexec/PlistBuddy -c "Print :MCMMetadataIdentifier" "$m" 2>/dev/null | grep -qx "$keyboard_bundle_id"; then kb_dc="$d"; fi
+  done
+  t9log="$out/t9-upgrade-test.txt"
+  {
+    echo "group=$gd"; echo "app=$app_dc"; echo "kb=$kb_dc"
+  } > "$t9log"
+  t9state() {
+    {
+      echo "== $1 $(date)"
+      for r in "$gd/InputSchema/Rime" "$gd/Rime" "$app_dc/Documents/Rime" "$kb_dc/Documents/Rime"; do
+        [ -d "$r" ] || continue
+        echo "-- $r"; ls "$r/build" 2>/dev/null | grep -E "^t9|^rime_ice\.(prism|schema)" | tr '\n' ' '; echo
+        [ -f "$r/default.custom.yaml" ] && sed 's/^/   /' "$r/default.custom.yaml" | head -12
+      done
+    } >> "$t9log" 2>&1
+  }
+  xcrun simctl terminate "$udid" "$host_bundle_id" 2>/dev/null || true
+  xcrun simctl terminate "$udid" "$app_bundle_id" 2>/dev/null || true
+  pkill -9 -f "HamsterKeyboard.appex/HamsterKeyboard" 2>/dev/null || true
+  sleep 2
+  t9state "fresh-install"
+  # 3.2.6 的组 / 沙盒状态：build 里没有 t9，schema_list 只有 rime_ice（3.2.6 部署结果）。
+  for r in "$gd/InputSchema/Rime" "$gd/Rime" "$app_dc/Documents/Rime" "$kb_dc/Documents/Rime"; do
+    [ -d "$r" ] || continue
+    rm -f "$r"/build/t9.*
+    if [ -f "$r/default.custom.yaml" ]; then
+      python3 - "$r/default.custom.yaml" <<'PY'
+import sys, re
+p = sys.argv[1]; s = open(p).read()
+s = re.sub(r'\n\s*-\s*\{?\s*schema:\s*t9\s*\}?\s*(?=\n|$)', '', s)
+open(p, 'w').write(s)
+PY
+    fi
+  done
+  t9state "simulated-3.2.6-state"
+  # 覆盖安装：build 号 +1（真机全能签覆盖安装同路径，容器保留），不打开主 App。
+  for plist in "$app/Info.plist" "$app"/PlugIns/*.appex/Info.plist; do
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 9998" "$plist" || true
+  done
+  for ext in "$app"/PlugIns/*.appex; do
+    name="$(basename "$ext" .appex)"; ent="$root/$name/$name.entitlements"
+    if [ -f "$ent" ]; then codesign --force --sign - --timestamp=none --entitlements "$ent" "$ext" >> "$out/codesign.log" 2>&1; else codesign --force --sign - --timestamp=none "$ext" >> "$out/codesign.log" 2>&1; fi
+  done
+  codesign --force --sign - --timestamp=none --entitlements "$root/Hamster/HamsterDebug.entitlements" "$app" >> "$out/codesign.log" 2>&1 || true
+  xcrun simctl install "$udid" "$app" && echo "reinstalled over (build 9998)" >> "$t9log"
+  # 主 App 还没打开：九宫格打 64426 应提示去部署，不上屏数字。
+  xcrun simctl ui "$udid" appearance light || true
+  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T ninegrid,input:64426)" || true
+  sleep 17
+  xcrun simctl io "$udid" screenshot --type=png "$out/70-t9-before-main-app.png" || true
+  xcrun simctl terminate "$udid" "$host_bundle_id" || true
+  # 打开主 App 一次：应自动重新部署（版本变了），t9 并回 schema_list 并编译进组里的 build。
+  xcrun simctl launch "$udid" "$app_bundle_id" || true
+  sleep 8
+  xcrun simctl io "$udid" screenshot --type=png "$out/71-t9-main-app-redeploy.png" || true
+  for i in $(seq 1 40); do
+    if ls "$gd"/InputSchema/Rime/build/t9.prism.bin "$gd"/Rime/build/t9.prism.bin >/dev/null 2>&1; then echo "t9 in group build after ~$((8 + i * 5))s" >> "$t9log"; break; fi
+    sleep 5
+  done
+  sleep 5
+  xcrun simctl io "$udid" screenshot --type=png "$out/72-t9-main-app-done.png" || true
+  xcrun simctl terminate "$udid" "$app_bundle_id" || true
+  t9state "after-main-app-auto-redeploy"
+  pkill -9 -f "HamsterKeyboard.appex/HamsterKeyboard" 2>/dev/null || true
+  sleep 2
+  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T ninegrid,input:64426)" || true
+  sleep 20
+  xcrun simctl io "$udid" screenshot --type=png "$out/73-t9-after-redeploy-64426.png" || true
+  xcrun simctl terminate "$udid" "$host_bundle_id" || true
+  t9state "after-keyboard-use"
+fi
+
 # ---- r8（3.2.7）：覆盖安装后个人词库是否还在 ----
 # 键盘扩展的沙盒在 mac 上的路径：Containers/Data/PluginKitPlugin/<UUID>（按 metadata plist 里的 identifier 找）。
 if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
@@ -284,7 +381,8 @@ if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
   xcrun simctl install "$udid" "$app" && log "reinstalled over (build 9999)" || log "reinstall failed"
   dump_userdb "after-reinstall-before-launch"
   xcrun simctl launch "$udid" "$app_bundle_id" || true
-  sleep 25
+  # 3.2.8 起版本变了主 App 会自动重新部署：多等一会儿再截。
+  sleep 70
   xcrun simctl io "$udid" screenshot --type=png "$out/51-persist-main-app.png" || true
   xcrun simctl terminate "$udid" "$app_bundle_id" || true
   xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T input:nihao)" || true

@@ -79,7 +79,23 @@ final class DoubaoQuickSymbolBar: UIView {
     actionHandler.handle(.press, on: .character(""))
     keyboardContext.textDocumentProxy.insertText(symbol)
     DoubaoLocalSettings.noteSymbolUsed(symbol)
+    // 3.2.8：只在符号页（不是 123 数字层）点一个符号后自动回到来时的打字键盘（26 键 / 九宫格）。
+    switch keyboardContext.keyboardType {
+    case .classifySymbolic, .classifySymbolicOfLight:
+      actionHandler.handle(.release, on: .returnLastKeyboard)
+    default:
+      break
+    }
   }
+
+  #if DEBUG
+  /// CI 截图用：点快捷符号条上的一个符号。
+  func debugTap(_ symbol: String) -> Bool {
+    guard let button = buttons.first(where: { $0.title(for: .normal) == symbol }) else { return false }
+    button.sendActions(for: .touchUpInside)
+    return true
+  }
+  #endif
 
   @objc private func closeTapped() {
     actionHandler.handle(.press, on: .character(""))

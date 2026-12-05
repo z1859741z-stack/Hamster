@@ -333,6 +333,13 @@ class KeyboardToolbarView: NibLessView {
   }
 
   func combine() {
+    NotificationCenter.default.publisher(for: .hamsterKeyboardNotice)
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] note in
+        guard let self, let text = note.userInfo?["text"] as? String else { return }
+        self.showDoubaoToast(text, duration: 3)
+      }
+      .store(in: &subscriptions)
     if isDoubaoToolbar {
       keyboardContext.keyboardTypePublished
         .receive(on: DispatchQueue.main)
@@ -398,7 +405,18 @@ class KeyboardToolbarView: NibLessView {
     showDoubaoToast("离线版不支持语音")
   }
 
-  func showDoubaoToast(_ text: String) {
+  func showDoubaoToast(_ text: String, duration: TimeInterval = 1.6) {
+    if doubaoToastLabel.superview == nil {
+      // 非豆包工具栏也能显示提示（3.2.8 部署提示用）。
+      doubaoToastLabel.textColor = .label
+      addSubview(doubaoToastLabel)
+      NSLayoutConstraint.activate([
+        doubaoToastLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+        doubaoToastLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+        doubaoToastLabel.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 12),
+      ])
+    }
+    bringSubviewToFront(doubaoToastLabel)
     doubaoToastSerial += 1
     let serial = doubaoToastSerial
     doubaoToastLabel.text = text
@@ -406,7 +424,7 @@ class KeyboardToolbarView: NibLessView {
       self.commonFunctionBar.alpha = 0
       self.doubaoToastLabel.alpha = 1
     }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+    DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in
       guard let self = self, self.doubaoToastSerial == serial else { return }
       UIView.animate(withDuration: 0.25) {
         self.commonFunctionBar.alpha = 1

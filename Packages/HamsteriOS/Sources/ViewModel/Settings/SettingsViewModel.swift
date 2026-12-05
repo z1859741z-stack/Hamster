@@ -323,12 +323,35 @@ extension SettingsViewModel {
       }
       // 这次部署已按开关应用了整句语言模型，不用再走下面的 3.2.4 迁移部署。
       UserDefaults.standard.set(true, forKey: "hamster.grammarModel.deployed.v1")
+      UserDefaults.standard.set(Self.currentAppBuildIdentity, forKey: Self.deployedAppBuildKey)
       FileManager.mirrorPersonalDataToSandbox()
       return
     } else if let note = HamsterAppDependencyContainer.shared.personalDataRestoreNote {
       await ProgressHUD.success(note, interaction: false, delay: 2)
     }
     FileManager.mirrorPersonalDataToSandbox()
+
+    // 3.2.8：覆盖安装（版本号 / build 号变了）后自动重新部署一次。3.2.7 覆盖 3.2.6 时没有这一步，
+    // 组里的 build 还是旧的、没有九宫格用的 t9，九宫格只能出数字。部署会刷新内置方案、
+    // 把 t9 并进 schema_list（保留用户已有方案）并重编；学习数据、自定义文件不动。
+    // 部署失败也记下这个版本，避免每次打开都重试卡住；键盘侧会提示到 RIME 页手动部署。
+    if !UserDefaults.standard.isFirstRunning,
+       UserDefaults.standard.string(forKey: Self.deployedAppBuildKey) != Self.currentAppBuildIdentity {
+      UserDefaults.standard.set(Self.currentAppBuildIdentity, forKey: Self.deployedAppBuildKey)
+      UserDefaults.standard.set(true, forKey: "hamster.grammarModel.deployed.v1")
+      await ProgressHUD.animate("已更新到新版本，正在重新部署……", interaction: false)
+      var configuration = HamsterAppDependencyContainer.shared.configuration
+      do {
+        try rimeViewModel.rimeContext.deployment(configuration: &configuration)
+        HamsterAppDependencyContainer.shared.configuration = configuration
+        await ProgressHUD.success("部署完成", interaction: false, delay: 1.5)
+      } catch {
+        Logger.statistics.error("app upgrade redeploy error: \(error.localizedDescription)")
+        await ProgressHUD.failed("重新部署失败，请到 RIME 页手动「重新部署」", interaction: false, delay: 3)
+      }
+      FileManager.mirrorPersonalDataToSandbox()
+      return
+    }
 
     // 3.2.4 整句语言模型（默认开）：已装过的设备升级后自动重新部署一次，
     // 让 rime_ice 用上键盘里自带的语法模型；首次安装走下面的首次部署，这里只记标记。
@@ -379,10 +402,20 @@ extension SettingsViewModel {
 
     // 修改应用首次运行标志
     UserDefaults.standard.isFirstRunning = false
+    UserDefaults.standard.set(Self.currentAppBuildIdentity, forKey: Self.deployedAppBuildKey)
 
     HamsterAppDependencyContainer.shared.configuration = configuration
 
     await ProgressHUD.success("部署完成", interaction: false, delay: 1.5)
+  }
+
+  /// 3.2.8：上次自动部署时的 App 版本（"3.2.8(47)"），版本变了就重新部署一次。
+  static let deployedAppBuildKey = "hamster.deployedAppBuild.v1"
+  static var currentAppBuildIdentity: String {
+    let info = Bundle.main.infoDictionary
+    let version = info?["CFBundleShortVersionString"] as? String ?? ""
+    let build = info?["CFBundleVersion"] as? String ?? ""
+    return "\(version)(\(build))"
   }
 
   /// 仓1.0迁移配置参数

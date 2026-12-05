@@ -79,6 +79,13 @@ enum DoubaoSettingsStore {
     set { setKeyboard(\.autoSpaceBetweenCJKAndAlnum, newValue) }
   }
 
+  // MARK: 字母键上下滑（3.2.8，默认关）
+
+  static var letterKeySwipe: Bool {
+    get { keyboard(\.enableLetterKeySwipe, default: false) }
+    set { setKeyboard(\.enableLetterKeySwipe, newValue) }
+  }
+
   // MARK: 模糊拼音
 
   static var fuzzyPinyin: [String] {

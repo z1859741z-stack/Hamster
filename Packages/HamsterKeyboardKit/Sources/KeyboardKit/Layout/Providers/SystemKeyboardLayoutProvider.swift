@@ -210,9 +210,19 @@ open class SystemKeyboardLayoutProvider: KeyboardLayoutProvider {
     }()
 
     if let swipe = context.keyboardSwipe[keyboardTypeKey]?[actionKey] {
+      // 3.2.8：字母键（a–z）的上/下滑默认关：不出符号、不画角标，快打时不会误触。
+      // 设置「字母键上下滑输入符号」打开后恢复。左右滑等其他方向不动。
+      if !context.enableLetterKeySwipe, case .character(let char) = actionKey, SystemKeyboardLayoutProvider.isLetterKey(char) {
+        return swipe.filter { $0.direction != .up && $0.direction != .down }
+      }
       return swipe
     }
     return []
+  }
+
+  static func isLetterKey(_ char: String) -> Bool {
+    guard char.count == 1, let scalar = char.unicodeScalars.first else { return false }
+    return scalar.isASCII && CharacterSet.letters.contains(scalar)
   }
 
   /**

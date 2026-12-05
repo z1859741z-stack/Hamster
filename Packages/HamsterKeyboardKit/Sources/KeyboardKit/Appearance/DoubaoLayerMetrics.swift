@@ -211,4 +211,6 @@ extension Notification.Name {
   static let hamsterDoubaoRebuildKeyboard = Notification.Name("hamster.doubao.rebuildKeyboard")
   /// 豆包风格长按空格「移动光标」模式开/关（userInfo["active"]: Bool）。
   static let hamsterDoubaoCursorMode = Notification.Name("hamster.doubao.cursorMode")
+  /// 3.2.8：键盘在候选栏位置短暂提示一句话（userInfo["text"]: String），如九宫格缺 t9 时「请打开仓输入法完成部署」。
+  static let hamsterKeyboardNotice = Notification.Name("hamster.keyboard.notice")
 }

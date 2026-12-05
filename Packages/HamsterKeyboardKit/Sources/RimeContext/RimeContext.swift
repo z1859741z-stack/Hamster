@@ -87,6 +87,10 @@ public class RimeContext {
   /// 3.2.7：当前键盘是否想用 t9（九宫格）方案；t9 方案此刻是否已选上。
   public var wantsT9Schema = false
   public private(set) var t9SchemaActive = false
+  /// 3.2.8：九宫格想用 t9，但部署产物里没有 t9（主 App 没重新部署）。
+  public private(set) var t9SchemaMissing = false
+  /// 键盘引擎的 user_data_dir（start 时按是否完全访问决定）。
+  private var keyboardUserDataDir: URL = FileManager.sandboxUserDataDirectory
 
   /// 字母模式（中/英切换）。@Published 供空格键等视图实时跟随；其余 @Published 同样是 @MainActor。
   @MainActor @Published
@@ -230,6 +234,8 @@ public extension RimeContext {
     // 整句语言模型：user_data_dir 里放指向键盘包内 .gram 的符号链接（只读 mmap，不复制）。
     FileManager.linkBundledGrammarModel(into: hasFullAccess ? FileManager.appGroupUserDataDirectoryURL : FileManager.sandboxUserDataDirectory)
 
+    keyboardUserDataDir = hasFullAccess ? FileManager.appGroupUserDataDirectoryURL : FileManager.sandboxUserDataDirectory
+
     // 启动。prebuiltDataDir 指到组里主 App 部署好的 Rime/build：
     // SharedSupport.zip 是 source-only、里面没有 .bin，
     // 默认的 ${shared_data_dir}/build 是空的。
@@ -259,10 +265,32 @@ public extension RimeContext {
 
   /// 部署时 schema_list 只留雾凇全拼 rime_ice；3.2.7 起再加上九宫格用的 t9（有这个方案文件时）。
   /// t9 必须在 schema_list 里才会被编译进 build，键盘才能切过去。
-  static func deployedSchemaIds(available: [RimeSchema]) -> [String] {
+  /// 3.2.8：已部署过的设备（覆盖安装）把 t9 并进现有 schema_list，不丢用户自己加的方案（只保留仍有方案文件的）。
+  static func deployedSchemaIds(available: [RimeSchema], existing: [String] = []) -> [String] {
+    let availableIds = Set(available.map { $0.schemaId })
     var ids = ["rime_ice"]
-    if available.contains(where: { $0.schemaId == t9SchemaId }) { ids.append(t9SchemaId) }
+    for id in existing where id != "rime_ice" && id != t9SchemaId && availableIds.contains(id) && !ids.contains(id) {
+      ids.append(id)
+    }
+    if availableIds.contains(t9SchemaId) { ids.append(t9SchemaId) }
     return ids
+  }
+
+  /// 3.2.8：键盘这次能用的部署产物里是否真的编译出了某方案（schema.yaml + prism.bin）。
+  /// RimeSelectSchema 对没编译过的方案也返回 true（只是套一个空方案，按键全不处理 → 上屏数字），
+  /// 所以选 t9 前必须先看文件。按 user_data_dir/build 与组里的 prebuilt build 都查。
+  static func schemaIsDeployed(_ schemaId: String, userDataDir: URL) -> Bool {
+    let fm = FileManager.default
+    let dirs = [
+      userDataDir.appendingPathComponent("build", isDirectory: true),
+      FileManager.appGroupUserDataDirectoryURL.appendingPathComponent("build", isDirectory: true),
+    ]
+    for dir in dirs {
+      let yaml = dir.appendingPathComponent("\(schemaId).schema.yaml").path
+      let prism = dir.appendingPathComponent("\(schemaId).prism.bin").path
+      if fm.fileExists(atPath: yaml), fm.fileExists(atPath: prism) { return true }
+    }
+    return false
   }
 
   /// RIME 部署
@@ -342,7 +370,7 @@ public extension RimeContext {
 
     // 已部署过的设备：schema_list 里还留着双拼等方案时，把它收成仅 rime_ice。
     // 第一次部署分支里已经写过时，这里直接跳过，不再重复全量重编。
-    let targetSchemaIds = Self.deployedSchemaIds(available: Rime.shared.getAvailableRimeSchemas())
+    let targetSchemaIds = Self.deployedSchemaIds(available: Rime.shared.getAvailableRimeSchemas(), existing: schemas.map { $0.schemaId })
     if schemas.map({ $0.schemaId }).sorted() != targetSchemaIds.sorted(),
        Rime.shared.getAvailableRimeSchemas().contains(where: { $0.schemaId == "rime_ice" }) {
       if Rime.shared.selectRimeSchemas(targetSchemaIds) {
@@ -492,11 +520,15 @@ public extension RimeContext {
     // 3.2.7：九宫格键盘自动用雾凇「中文九键」t9 方案（数字键码 2–9 → 拼音），
     // 不改用户选的当前方案（currentSchema），离开九宫格时切回。
     if wantsT9Schema {
-      if Rime.shared.setSchema(Self.t9SchemaId) {
+      if Self.schemaIsDeployed(Self.t9SchemaId, userDataDir: keyboardUserDataDir), Rime.shared.setSchema(Self.t9SchemaId) {
         t9SchemaActive = true
+        t9SchemaMissing = false
         return (Self.t9SchemaId, true)
       }
-      Logger.statistics.error("rime set t9 schema failed (not deployed?)")
+      // 覆盖安装后主 App 还没重新部署：build 里没有 t9。不选空方案（否则九宫格只出数字），
+      // 记下来由键盘在候选栏提示「请打开仓输入法完成部署」。
+      t9SchemaMissing = true
+      Logger.statistics.error("rime t9 schema not deployed in build; need main app redeploy")
     }
     t9SchemaActive = false
     var candidates: [RimeSchema] = []
@@ -538,6 +570,21 @@ public extension RimeContext {
     if !userInputKey.isEmpty { reset() }
     _ = setupRimeInputSchema()
     return true
+  }
+
+  /// 3.2.8：九宫格缺 t9 时，按键前看一眼 build 里现在有没有 t9（主 App 刚部署完），有就切过去。
+  /// 没有时不反复重选方案（每次 setSchema 都要重载方案）。返回 t9 此刻是否可用。
+  @MainActor
+  @discardableResult
+  func retryT9SchemaIfDeployed() -> Bool {
+    guard wantsT9Schema, !t9SchemaActive else { return t9SchemaActive }
+    guard isRunning, Self.schemaIsDeployed(Self.t9SchemaId, userDataDir: keyboardUserDataDir) else {
+      t9SchemaMissing = isRunning
+      return false
+    }
+    if !userInputKey.isEmpty { reset() }
+    _ = setupRimeInputSchema()
+    return t9SchemaActive
   }
 
   /// 切换最近一次输入方案

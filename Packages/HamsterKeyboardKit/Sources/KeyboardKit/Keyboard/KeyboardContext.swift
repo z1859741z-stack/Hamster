@@ -481,6 +481,11 @@ public class KeyboardContext: ObservableObject {
     hamsterConfiguration?.swipe?.keyboardSwipeMapping ?? [:]
   }
 
+  /// 3.2.8：字母键上/下滑输入符号，默认关（伊森真机上快打时频繁误触）。
+  var enableLetterKeySwipe: Bool {
+    hamsterConfiguration?.keyboard?.enableLetterKeySwipe ?? false
+  }
+
   /// 关闭划动显示文本
   var disableSwipeLabel: Bool {
     hamsterConfiguration?.keyboard?.disableSwipeLabel ?? false

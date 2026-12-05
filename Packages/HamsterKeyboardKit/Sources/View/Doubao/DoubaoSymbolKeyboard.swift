@@ -195,12 +195,35 @@ final class DoubaoSymbolKeyboard: UIView, UIScrollViewDelegate {
     categoryScroll.contentSize = CGSize(width: maxX + 8, height: categoryScroll.bounds.height)
   }
 
+  #if DEBUG
+  /// CI 截图用：tap 一个符号 / 分类 / ⌫，与真点同一条路径（sendActions）。
+  func debugTap(_ what: String) -> Bool {
+    if what == "delete" {
+      deleteKey.sendActions(for: .touchDown)
+      deleteKey.sendActions(for: .touchUpInside)
+      return true
+    }
+    if what.hasPrefix("cat"), let index = Int(what.dropFirst(3)), index < categoryViews.count {
+      categoryViews[index].sendActions(for: .touchUpInside)
+      return true
+    }
+    if let key = symbolKeys.first(where: { $0.title == what }) {
+      key.sendActions(for: .touchUpInside)
+      return true
+    }
+    return false
+  }
+  #endif
+
   // MARK: - 操作
 
   @objc private func symbolTapped(_ sender: SymbolKey) {
     actionHandler.handle(.press, on: .character(""))
     keyboardContext.textDocumentProxy.insertText(sender.title)
     DoubaoLocalSettings.noteSymbolUsed(sender.title)
+    // 3.2.8：符号页点一个符号就自动回到来时的打字键盘（26 键 / 九宫格）；
+    // 切分类、翻页、⌫、← 不算，仍留在符号页。
+    actionHandler.handle(.release, on: .returnLastKeyboard)
   }
 
   @objc private func numberTapped() {

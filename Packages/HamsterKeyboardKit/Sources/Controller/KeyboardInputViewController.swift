@@ -175,6 +175,39 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
         }
         return
       }
+      // 3.2.8：字母键上/下滑（swipeup:a / swipedown:e），与真机划动同一入口；默认关时应什么都不上屏。
+      if part.hasPrefix("swipeup:") || part.hasPrefix("swipedown:") {
+        let up = part.hasPrefix("swipeup:")
+        let target = String(part.drop(while: { $0 != ":" }).dropFirst())
+        func findKey(_ v: UIView) -> KeyboardButton? {
+          if let b = v as? KeyboardButton, case .character(let c) = b.item.action, c.lowercased() == target { return b }
+          for sub in v.subviews { if let f = findKey(sub) { return f } }
+          return nil
+        }
+        if let button = findKey(view) {
+          Logger.statistics.info("doubao-shot \(part) swipes=\(button.item.swipes.count)")
+          button.swipeAction(direction: up ? .up : .down)
+        }
+        return
+      }
+      // 3.2.8：符号页点符号（symtap:？ / symtap:delete / symtap:cat1）与快捷符号条（quicktap:？）。
+      if part.hasPrefix("symtap:") || part.hasPrefix("quicktap:") {
+        let quick = part.hasPrefix("quicktap:")
+        let target = String(part.drop(while: { $0 != ":" }).dropFirst())
+        func findSym(_ v: UIView) -> DoubaoSymbolKeyboard? {
+          if let k = v as? DoubaoSymbolKeyboard { return k }
+          for sub in v.subviews { if let f = findSym(sub) { return f } }
+          return nil
+        }
+        func findQuick(_ v: UIView) -> DoubaoQuickSymbolBar? {
+          if let k = v as? DoubaoQuickSymbolBar, !k.isHidden { return k }
+          for sub in v.subviews { if let f = findQuick(sub) { return f } }
+          return nil
+        }
+        let ok = quick ? (findQuick(view)?.debugTap(target) ?? false) : (findSym(view)?.debugTap(target) ?? false)
+        Logger.statistics.info("doubao-shot \(part) handled=\(ok) now=\(String(describing: self.keyboardContext.keyboardType))")
+        return
+      }
       if part.hasPrefix("select:"), let index = Int(part.dropFirst("select:".count)) {
         // 选第 index 个候选上屏（覆盖安装后词库是否还在的测试用：造一条学习记录）。
         rimeContext.selectCandidate(index: index)
@@ -823,6 +856,16 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
       return
     }
 
+    // 3.2.8：九宫格数字键码 2–9 只能交给 t9 方案。build 里没有 t9（覆盖安装后主 App 还没重新部署）时
+    // 不上屏数字，先再试一次选 t9，仍不行就在候选栏提示去主 App 部署。
+    if keyboardContext.keyboardType.isChineseNineGrid, text.count == 1, "23456789".contains(text), !rimeContext.t9SchemaActive {
+      rimeContext.wantsT9Schema = true
+      if !rimeContext.retryT9SchemaIfDeployed() {
+        postT9MissingNotice()
+        return
+      }
+    }
+
     // rime 引擎处理
     let handled = rimeContext.tryHandleInputText(text)
     if !handled {
@@ -1263,6 +1306,12 @@ private extension KeyboardInputViewController {
     }
   }
 
+  /// 3.2.8：九宫格缺 t9 时的候选栏提示。
+  func postT9MissingNotice() {
+    let text = rimeContext.isRunning ? "请打开仓输入法完成部署" : "输入法加载中，请稍候"
+    NotificationCenter.default.post(name: .hamsterKeyboardNotice, object: nil, userInfo: ["text": text])
+  }
+
   /// 九宫格 → t9；中文 26 键 / 自定义键盘 → 用户方案；数字、符号、英文等层不动方案。
   @MainActor
   func syncRimeSchemaWithKeyboardType() {
@@ -1270,6 +1319,7 @@ private extension KeyboardInputViewController {
     var changed = false
     if type.isChineseNineGrid {
       changed = rimeContext.syncT9Schema(nineGrid: true)
+      if rimeContext.isRunning, !rimeContext.t9SchemaActive, rimeContext.t9SchemaMissing { postT9MissingNotice() }
     } else if type.isChinesePrimaryKeyboard || type.isCustom {
       changed = rimeContext.syncT9Schema(nineGrid: false)
     }
