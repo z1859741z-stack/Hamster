@@ -31,6 +31,19 @@ public extension KeyboardButton {
 
   func tryHandleRelease(_ touch: UITouch, event: UIEvent?) {
     guard isPressed else { return }
+    if doubaoLongPressCallout != nil {
+      commitDoubaoLongPress(cancelled: touch.phase == .cancelled)
+      isPressed = false
+      updateButtonStyle(isPressed: false)
+      touchBeginTimestamp = nil
+      dragStartLocation = nil
+      longPressDate = nil
+      repeatDate = nil
+      repeatTimer.stop()
+      swipeGestureHandle = nil
+      endAction()
+      return
+    }
     isPressed = false
     updateButtonStyle(isPressed: false)
     touchBeginTimestamp = nil
@@ -67,6 +80,7 @@ public extension KeyboardButton {
   }
 
   func tryHandleCancel() {
+    removeDoubaoLongPress()
     isPressed = false
     updateButtonStyle(isPressed: false)
     touchBeginTimestamp = nil
@@ -108,6 +122,12 @@ public extension KeyboardButton {
     guard let startLocation = dragStartLocation else { return }
     let currentPoint = touch.location(in: self)
     lastDragLocation = currentPoint
+
+    // 豆包长按弹泡显示中：左右滑动只换选中项。
+    if let callout = doubaoLongPressCallout {
+      callout.updateSelection(at: touch.location(in: callout))
+      return
+    }
 
     /// 划动手势应在长按手势之前触发
     if let touchBeginTimestamp = touchBeginTimestamp, touch.timestamp - touchBeginTimestamp < longPressDelay {
@@ -194,6 +214,7 @@ public extension KeyboardButton {
   }
 
   func longPressAction() {
+    if showDoubaoLongPressIfNeeded() { return }
     // 空格长按不需要应用 release
     shouldApplyReleaseAction = shouldApplyReleaseAction && item.action != .space
     Logger.statistics.debug("longPressAction()")
@@ -339,5 +360,85 @@ private extension CGRect {
     let rect = CGRect(origin: .zero, size: size)
       .insetBy(dx: -size.width * tolerance, dy: -size.height * tolerance)
     return rect
+  }
+}
+
+// MARK: - 豆包风格长按弹泡
+
+extension KeyboardButton {
+  /// 长按选项：字母键「大写 | 小写」，，。键「换行 | 。| ，」（英文「换行 | . | ,」）。不适用时为 nil。
+  private var doubaoLongPressOptions: (options: [DoubaoLongPressCallout.Option], selected: Int)? {
+    guard keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating else { return nil }
+    let type = keyboardContext.keyboardType
+    guard type.isChinesePrimaryKeyboard || type.isAlphabetic else { return nil }
+    guard case .character(let char) = item.action else { return nil }
+    if char == "," {
+      let chinese = type.isChinesePrimaryKeyboard && !rimeContext.asciiMode
+      return ([.init(title: "换行", isWide: true), .init(title: chinese ? "。" : ".", isWide: false), .init(title: chinese ? "，" : ",", isWide: false)], 1)
+    }
+    guard char.count == 1, let first = char.first, first.isASCII, first.isLetter else { return nil }
+    return ([.init(title: char.uppercased(), isWide: false), .init(title: char.lowercased(), isWide: false)], 0)
+  }
+
+  private var doubaoRootView: UIView? {
+    var view: UIView? = superview
+    while let current = view {
+      if current is KeyboardRootView { return current }
+      view = current.superview
+    }
+    return superview
+  }
+
+  /// 长按到时：显示弹泡，之后这次触摸只按弹泡选中项上屏。
+  func showDoubaoLongPressIfNeeded() -> Bool {
+    guard doubaoLongPressCallout == nil, let config = doubaoLongPressOptions, let root = doubaoRootView else { return false }
+    removeInputCallout()
+    let callout = DoubaoLongPressCallout(options: config.options, selectedIndex: config.selected, dark: keyboardContext.hasDarkColorScheme)
+    let keyFrame = convert(buttonContentView.frame, to: root)
+    let k = keyboardContext.doubaoPortraitWidth / 440
+    let vs = DoubaoLayerMetrics.verticalScale(rowHeight: layoutConfig.rowHeight, portraitWidth: keyboardContext.doubaoPortraitWidth)
+    callout.place(keyFrame: keyFrame, cornerRadius: normalButtonStyle.cornerRadius ?? 8.5, in: root.bounds, k: k, vs: vs)
+    root.addSubview(callout)
+    doubaoLongPressCallout = callout
+    shouldApplyReleaseAction = false
+    actionHandler.handle(.press, on: .character(""))
+    return true
+  }
+
+  func removeDoubaoLongPress() {
+    doubaoLongPressCallout?.removeFromSuperview()
+    doubaoLongPressCallout = nil
+  }
+
+  /// 松手：上屏选中项。
+  func commitDoubaoLongPress(cancelled: Bool) {
+    guard let callout = doubaoLongPressCallout else { return }
+    removeDoubaoLongPress()
+    guard !cancelled, callout.selectedIndex < callout.options.count else { return }
+    let title = callout.options[callout.selectedIndex].title
+    let proxy = keyboardContext.textDocumentProxy
+    switch title {
+    case "换行":
+      if !rimeContext.userInputKey.isEmpty {
+        proxy.insertText(rimeContext.userInputKey)
+        rimeContext.reset()
+      }
+      proxy.insertText("\n")
+    case "。", ".":
+      actionHandler.handle(.release, on: .character("."))
+    case "，", ",":
+      releaseAction()
+    default:
+      if title == title.lowercased() {
+        releaseAction()
+      } else {
+        // 大写字母直接上屏（不进拼音组字）；正在组字时先把首选上屏。
+        if let first = rimeContext.suggestions.first, !rimeContext.userInputKey.isEmpty {
+          proxy.insertText(first.title)
+          rimeContext.reset()
+        }
+        proxy.insertText(title)
+      }
+    }
   }
 }

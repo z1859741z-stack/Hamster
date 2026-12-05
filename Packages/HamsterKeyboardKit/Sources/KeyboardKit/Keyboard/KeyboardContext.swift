@@ -322,7 +322,12 @@ public class KeyboardContext: ObservableObject {
   /// 用户设置的键盘类型
   lazy var selectKeyboard: KeyboardType = {
     let defaultKeyboard: KeyboardType = .chinese(.lowercased)
-    return hamsterConfiguration?.keyboard?.useKeyboardType?.keyboardType ?? defaultKeyboard
+    let base = hamsterConfiguration?.keyboard?.useKeyboardType
+    // 豆包风格工具箱「键盘选择」在键盘里改的（存键盘自己沙盒；主 App 之后改了就以主 App 为准）。
+    if isDoubaoStyleEnabled, let local = DoubaoLocalSettings.keyboardType(base: base), let type = local.keyboardType {
+      return type
+    }
+    return base?.keyboardType ?? defaultKeyboard
   }()
 
   /// 是否启用分号键
@@ -437,7 +442,9 @@ public class KeyboardContext: ObservableObject {
 
   /// 键盘高度比例：0.8–1.3，默认 1.0。乘到每行行高上（横竖屏都生效）。
   var keyboardHeightScale: CGFloat {
-    let value = hamsterConfiguration?.keyboard?.keyboardHeightScale ?? 1.0
+    let base = hamsterConfiguration?.keyboard?.keyboardHeightScale ?? 1.0
+    // 豆包风格工具箱「键盘调节」在键盘里拖的滑杆（存键盘自己沙盒，不需要完全访问；主 App 之后改了就以主 App 为准）。
+    let value = isDoubaoStyleEnabled ? DoubaoLocalSettings.heightScale(base: base) : base
     guard value.isFinite else { return 1 }
     return CGFloat(min(max(value, 0.8), 1.3))
   }
@@ -595,7 +602,9 @@ public class KeyboardContext: ObservableObject {
   }
 
   var enableNineGridOfNumericKeyboard: Bool {
-    hamsterConfiguration?.keyboard?.enableNineGridOfNumericKeyboard ?? false
+    // 豆包风格：26 键 / 九宫格的「123」都进数字九宫格（IMG_1427）。
+    if isDoubaoStyleEnabled, deviceType == .phone, !isKeyboardFloating { return true }
+    return hamsterConfiguration?.keyboard?.enableNineGridOfNumericKeyboard ?? false
   }
 
   var enableClassifySymbolicKeyboard: Bool {

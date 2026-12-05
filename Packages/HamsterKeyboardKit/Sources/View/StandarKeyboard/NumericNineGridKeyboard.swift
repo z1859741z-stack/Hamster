@@ -38,10 +38,14 @@ public class NumericNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
       dataBuilder: { [unowned self] in
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])
-        snapshot.appendItems(keyboardContext.symbolsOfNumericNineGridKeyboard, toSection: 0)
+        snapshot.appendItems(numericSideSymbols, toSection: 0)
         $0.apply(snapshot, animatingDifferences: false)
       },
-      collectionDelegateBuilder: { [unowned self] in self }
+      collectionDelegateBuilder: { [unowned self] in self },
+      doubaoOptions: keyboardLayoutProvider.isDoubaoLayout && keyboardContext.interfaceOrientation.isPortrait
+        ? .init(visibleCount: 4, fontSize: DoubaoLayerMetrics.numericSideSymbolFontSize,
+                separatorColor: DoubaoLayerMetrics.numericSideSeparator(dark: keyboardContext.hasDarkColorScheme))
+        : nil
     )
     view.translatesAutoresizingMaskIntoConstraints = false
     return view
@@ -50,7 +54,8 @@ public class NumericNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
   /// 符号列表容器视图
   private lazy var symbolsListContainerView: UIView = {
     // 与数字键同一套边距（纵向 5.5pt、横向 3pt），符号列上下与数字键内容区对齐
-    let insets = layoutConfig.buttonInsets
+    let insets = keyboardLayoutProvider.isDoubaoLayout && keyboardContext.interfaceOrientation.isPortrait
+      ? keyboardLayoutProvider.doubaoInsets : layoutConfig.buttonInsets
 
     let container = UIView(frame: .zero)
     container.translatesAutoresizingMaskIntoConstraints = false
@@ -162,13 +167,15 @@ public class NumericNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
     var availableItems = [KeyboardButton]()
 
     // 左侧符号栏约束
-    staticConstraints.append(symbolsListContainerView.topAnchor.constraint(equalTo: topAnchor))
+    let topSpacer = keyboardLayoutProvider.isDoubaoLayout ? keyboardLayoutProvider.doubaoTopSpacer : 0
+    let symbolsTop = symbolsListContainerView.topAnchor.constraint(equalTo: topAnchor, constant: topSpacer)
+    staticConstraints.append(symbolsTop)
     staticConstraints.append(symbolsListContainerView.leadingAnchor.constraint(equalTo: leadingAnchor))
 
     for row in keyboardRows {
       for button in row {
         // 按键高度约束（高度包含 insets 部分）
-        let buttonHeightConstraint = button.heightAnchor.constraint(equalToConstant: rowSpan(of: button) * layoutConfig.rowHeight)
+        let buttonHeightConstraint = button.heightAnchor.constraint(equalToConstant: rowSpan(of: button) * buttonRowHeight)
         buttonHeightConstraint.identifier = "\(button.row)-\(button.column)-button-height"
         // 注意：必须设置高度约束的优先级，Autolayout 会根据此约束自动更新根视图的高度，否则会与系统自动添加的约束冲突，会有错误日志输出。
         buttonHeightConstraint.priority = .defaultHigh
@@ -183,8 +190,8 @@ public class NumericNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
         }
 
         if button.row == 0 {
-          // 首行添加按键相对视图的 top 约束
-          staticConstraints.append(button.topAnchor.constraint(equalTo: topAnchor))
+          // 首行添加按键相对视图的 top 约束（豆包风格顶上留 ≈3pt，四行合计与 26 键等高）
+          staticConstraints.append(button.topAnchor.constraint(equalTo: topAnchor, constant: topSpacer))
         } else {
           // 其他列添加相对上一行的符号约束
           // 其他行添加按键相对上一行按键的 top 约束
@@ -248,8 +255,22 @@ public class NumericNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
     // 注意：临时变量缓存计算属性的值，避免重复计算
     let layoutConfig = layoutConfig
     dynamicConstraints.forEach {
-      $0.constant = layoutConfig.rowHeight * (($0.firstItem as? KeyboardButton).map { rowSpan(of: $0) } ?? 1)
+      $0.constant = buttonRowHeight * (($0.firstItem as? KeyboardButton).map { rowSpan(of: $0) } ?? 1)
     }
+  }
+
+  /// 每行行高：豆包风格按 IMG_1427 的 55.75pt 节距（随键盘高度滑杆缩放），否则标准行高。
+  private var buttonRowHeight: CGFloat {
+    keyboardLayoutProvider.isDoubaoLayout ? keyboardLayoutProvider.doubaoRowHeight : layoutConfig.rowHeight
+  }
+
+  /// 左列符号：豆包风格且用户没改过默认值（+ - * /）时，按 IMG_1427 用 % + - * …；用户自定义过则照用户的。
+  private var numericSideSymbols: [String] {
+    let configured = keyboardContext.symbolsOfNumericNineGridKeyboard
+    if keyboardLayoutProvider.isDoubaoLayout, configured.isEmpty || configured == ["+", "-", "*", "/"] {
+      return DoubaoLayerMetrics.numericSideSymbols
+    }
+    return configured
   }
 
   /// 豆包风格：第三行最右（回车）竖跨两行，其余按键一行。

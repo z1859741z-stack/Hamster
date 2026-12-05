@@ -58,7 +58,7 @@ public class KeyboardButtonContentView: NibLessView {
   /// 豆包风格自绘按键（「，。」/「中/英」），不适用时为 nil。
   private lazy var doubaoGlyphKind: DoubaoGlyphView.Kind? = {
     guard keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating else { return nil }
-    let onChinese = keyboardContext.keyboardType.isChinesePrimaryKeyboard
+    let onChinese = keyboardContext.keyboardType.isChinesePrimaryKeyboard || keyboardContext.keyboardType.isChineseNineGrid
     let onEnglish = keyboardContext.keyboardType.isAlphabetic
     guard onChinese || onEnglish else { return nil }
     switch action {
@@ -66,7 +66,7 @@ public class KeyboardButtonContentView: NibLessView {
       return .commaPeriod(chinese: onChinese)
     case .keyboardType(let type):
       if onChinese, type.isAlphabetic { return .chineseEnglish(chineseActive: true) }
-      if onEnglish, type.isChinesePrimaryKeyboard { return .chineseEnglish(chineseActive: false) }
+      if onEnglish, type.isChinesePrimaryKeyboard || type.isChineseNineGrid { return .chineseEnglish(chineseActive: false) }
       return nil
     default:
       return nil

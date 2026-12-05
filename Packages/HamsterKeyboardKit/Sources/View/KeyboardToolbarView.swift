@@ -75,9 +75,9 @@ class KeyboardToolbarView: NibLessView {
     button.translatesAutoresizingMaskIntoConstraints = false
     button.setImage(DoubaoGlyphs.fourPetalImage(side: (doubaoButtonDiameter * 0.49).rounded(), lineWidth: 2), for: .normal)
     button.layer.cornerRadius = doubaoButtonDiameter / 2
-    button.accessibilityLabel = "仓输入法设置"
+    button.accessibilityLabel = "工具箱"
     button.addTarget(self, action: #selector(doubaoButtonTouchDown(_:)), for: .touchDown)
-    button.addTarget(self, action: #selector(openHamsterAppTouchUpAction), for: .touchUpInside)
+    button.addTarget(self, action: #selector(doubaoMenuTouchUpAction), for: .touchUpInside)
     button.addTarget(self, action: #selector(doubaoButtonTouchEnd(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
     return button
   }()
@@ -147,6 +147,28 @@ class KeyboardToolbarView: NibLessView {
     return label
   }()
 
+  /// 123 数字层与符号页顶部的快捷符号条（IMG_1424 / IMG_1427：，？@ . / ： ～ - 。！ … | ×）。
+  lazy var doubaoQuickSymbolBar: DoubaoQuickSymbolBar = {
+    let view = DoubaoQuickSymbolBar(keyboardContext: keyboardContext, actionHandler: actionHandler)
+    view.translatesAutoresizingMaskIntoConstraints = false
+    view.isHidden = true
+    return view
+  }()
+
+  private func isDoubaoSymbolLayer(_ type: KeyboardType) -> Bool {
+    switch type {
+    case .numericNineGrid, .classifySymbolic, .classifySymbolicOfLight: return true
+    default: return false
+    }
+  }
+
+  private func updateDoubaoQuickSymbolBar() {
+    guard doubaoQuickSymbolBar.superview != nil else { return }
+    let show = isDoubaoSymbolLayer(keyboardContext.keyboardType) && rimeContext.userInputKey.isEmpty
+    doubaoQuickSymbolBar.isHidden = !show
+    if rimeContext.userInputKey.isEmpty { commonFunctionBar.isHidden = show }
+  }
+
   /// 提示序号：连点时只让最后一次的隐藏生效。
   private var doubaoToastSerial = 0
 
@@ -208,6 +230,7 @@ class KeyboardToolbarView: NibLessView {
       commonFunctionBar.addSubview(doubaoVoiceButton)
       commonFunctionBar.addSubview(doubaoDismissButton)
       addSubview(doubaoToastLabel)
+      addSubview(doubaoQuickSymbolBar)
       let swipe = UISwipeGestureRecognizer(target: self, action: #selector(dismissKeyboardTouchUpAction))
       swipe.direction = .down
       commonFunctionBar.addGestureRecognizer(swipe)
@@ -253,6 +276,10 @@ class KeyboardToolbarView: NibLessView {
         doubaoToastLabel.centerYAnchor.constraint(equalTo: centerYAnchor, constant: centerOffset),
         doubaoToastLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
         doubaoToastLabel.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 12),
+        doubaoQuickSymbolBar.topAnchor.constraint(equalTo: topAnchor),
+        doubaoQuickSymbolBar.leadingAnchor.constraint(equalTo: leadingAnchor),
+        doubaoQuickSymbolBar.trailingAnchor.constraint(equalTo: trailingAnchor),
+        doubaoQuickSymbolBar.heightAnchor.constraint(equalToConstant: keyboardContext.heightOfToolbar),
       ])
       NSLayoutConstraint.activate(constraints)
       return
@@ -294,6 +321,7 @@ class KeyboardToolbarView: NibLessView {
       doubaoMicImageView.tintColor = foreground
       doubaoVoiceLabel.textColor = foreground
       doubaoToastLabel.textColor = foreground
+      doubaoQuickSymbolBar.applyColors()
       return
     }
     if keyboardContext.displayAppIconButton {
@@ -305,6 +333,13 @@ class KeyboardToolbarView: NibLessView {
   }
 
   func combine() {
+    if isDoubaoToolbar {
+      keyboardContext.keyboardTypePublished
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in self?.updateDoubaoQuickSymbolBar() }
+        .store(in: &subscriptions)
+      DispatchQueue.main.async { [weak self] in self?.updateDoubaoQuickSymbolBar() }
+    }
     rimeContext.userInputKeyPublished
       .receive(on: DispatchQueue.main)
       .sink { [weak self] in
@@ -331,6 +366,7 @@ class KeyboardToolbarView: NibLessView {
         }
         self.commonFunctionBar.isHidden = !userInputKey.isEmpty
         self.candidateBarView.isHidden = userInputKey.isEmpty
+        self.updateDoubaoQuickSymbolBar()
         if !candidateBarView.isHidden, candidateBarView.superview == nil {
           candidateBarView.setStyle(self.style)
           addSubview(candidateBarView)
@@ -338,6 +374,14 @@ class KeyboardToolbarView: NibLessView {
         }
       }
       .store(in: &subscriptions)
+  }
+
+  /// 点田字钮打开工具箱（由 KeyboardRootView 接管）；没有接管时退回原来的「打开主 App」。
+  var onToolboxTap: (() -> Void)?
+
+  @objc func doubaoMenuTouchUpAction() {
+    actionHandler.handle(.press, on: .character(""))
+    if let onToolboxTap { onToolboxTap() } else { openHamsterAppTouchUpAction() }
   }
 
   @objc func doubaoButtonTouchDown(_ sender: UIView) {

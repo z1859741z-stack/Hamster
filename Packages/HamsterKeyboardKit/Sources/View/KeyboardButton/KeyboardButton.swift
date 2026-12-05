@@ -82,6 +82,9 @@ public class KeyboardButton: UIControl {
   /// 2. 在 calloutContext 呼出开始显示的时候，不应触发 release
   var shouldApplyReleaseAction = true
 
+  /// 豆包风格长按弹泡（IMG_1428 / IMG_1429），显示时为非 nil。
+  var doubaoLongPressCallout: DoubaoLongPressCallout?
+
   /// 在按钮 bounds 外，仍然可以触发 .release 操作的区域大小的百分比
   /// 默认为 `0.75`，即把按钮 bounds 的 size 在扩大这个值
   /// 注意：这个值需要与划动的阈值相配合

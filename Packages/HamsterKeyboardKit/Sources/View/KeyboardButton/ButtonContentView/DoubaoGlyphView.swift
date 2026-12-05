@@ -296,6 +296,56 @@ enum DoubaoGlyphs {
 
   /// 工具栏右侧「∨」收起键盘图标（代码自绘，template 图）：r3 真机约 13.5×7.5pt，线宽约 1.6pt。
   /// 图上方留 1.4pt 透明，居中放进圆钮后 ∨ 比圆心低 0.7pt。
+  /// 工具箱头部「‹」：IMG_1425 墨迹约 11×26px（5×12pt），线宽 1.6pt。
+  static func chevronLeftImage(width: CGFloat = 6.5, height: CGFloat = 12.5, lineWidth: CGFloat = 1.7) -> UIImage {
+    let size = CGSize(width: width + lineWidth * 2, height: height + lineWidth * 2)
+    let image = UIGraphicsImageRenderer(size: size).image { _ in
+      let path = UIBezierPath()
+      path.move(to: CGPoint(x: lineWidth + width, y: lineWidth))
+      path.addLine(to: CGPoint(x: lineWidth, y: lineWidth + height / 2))
+      path.addLine(to: CGPoint(x: lineWidth + width, y: lineWidth + height))
+      path.lineWidth = lineWidth
+      path.lineCapStyle = .round
+      path.lineJoinStyle = .round
+      UIColor.black.setStroke()
+      path.stroke()
+    }
+    return image.withRenderingMode(.alwaysTemplate)
+  }
+
+  /// 顶部快捷符号条右端「×」：IMG_1424 墨迹 24px = 11.2pt，线宽约 1.6pt。
+  static func closeImage(side: CGFloat = 11.2, lineWidth: CGFloat = 1.6) -> UIImage {
+    let size = CGSize(width: side + lineWidth * 2, height: side + lineWidth * 2)
+    let image = UIGraphicsImageRenderer(size: size).image { _ in
+      let path = UIBezierPath()
+      let o = lineWidth
+      path.move(to: CGPoint(x: o, y: o)); path.addLine(to: CGPoint(x: o + side, y: o + side))
+      path.move(to: CGPoint(x: o + side, y: o)); path.addLine(to: CGPoint(x: o, y: o + side))
+      path.lineWidth = lineWidth
+      path.lineCapStyle = .round
+      UIColor.black.setStroke()
+      path.stroke()
+    }
+    return image.withRenderingMode(.alwaysTemplate)
+  }
+
+  /// 符号页左下蓝色返回键里的「←」：线宽约 2pt、宽约 17pt。
+  static func arrowLeftImage(width: CGFloat = 17, height: CGFloat = 13, lineWidth: CGFloat = 2) -> UIImage {
+    let size = CGSize(width: width + lineWidth * 2, height: height + lineWidth * 2)
+    let image = UIGraphicsImageRenderer(size: size).image { _ in
+      let path = UIBezierPath()
+      let o = lineWidth, midY = o + height / 2
+      path.move(to: CGPoint(x: o + width, y: midY)); path.addLine(to: CGPoint(x: o, y: midY))
+      path.move(to: CGPoint(x: o + height / 2, y: o)); path.addLine(to: CGPoint(x: o, y: midY)); path.addLine(to: CGPoint(x: o + height / 2, y: o + height))
+      path.lineWidth = lineWidth
+      path.lineCapStyle = .round
+      path.lineJoinStyle = .round
+      UIColor.black.setStroke()
+      path.stroke()
+    }
+    return image.withRenderingMode(.alwaysTemplate)
+  }
+
   static func chevronDownImage(width: CGFloat = 13.5, height: CGFloat = 7.5, lineWidth: CGFloat = 1.6, topPadding: CGFloat = 1.4, pointingUp: Bool = false) -> UIImage {
     let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height + topPadding))
     let image = renderer.image { context in

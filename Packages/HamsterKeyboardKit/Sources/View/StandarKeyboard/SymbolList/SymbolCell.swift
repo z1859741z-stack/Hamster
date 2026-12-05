@@ -28,6 +28,14 @@ private extension UICellConfigurationState {
 class SymbolCell: UICollectionViewListCell {
   public var symbol: String? = nil
   private var style: NonStandardKeyboardStyle? = nil
+  /// 豆包风格固定格高 / 字号（数字九宫格左列，IMG_1427）。
+  var doubaoFixedHeight: CGFloat?
+  var doubaoFontSize: CGFloat?
+  private lazy var doubaoHeightConstraint: NSLayoutConstraint = {
+    let c = contentView.heightAnchor.constraint(equalToConstant: 40)
+    c.priority = UILayoutPriority(999)
+    return c
+  }()
 
   var symbolLabel: UILabel = {
     let label = UILabel()
@@ -87,6 +95,13 @@ class SymbolCell: UICollectionViewListCell {
     super.updateConfiguration(using: state)
 
     symbolLabel.text = state.symbol
+    if let height = doubaoFixedHeight {
+      doubaoHeightConstraint.constant = height
+      doubaoHeightConstraint.isActive = true
+    } else {
+      doubaoHeightConstraint.isActive = false
+    }
+    if let size = doubaoFontSize { symbolLabel.font = UIFont.systemFont(ofSize: size) }
     // symbolLabel.font = UIFont.systemFont(ofSize: UIFont.labelFontSize)
     // symbolLabel.textAlignment = .center
     // symbolLabel.adjustsFontSizeToFitWidth = true

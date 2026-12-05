@@ -28,8 +28,8 @@ open class NumericNineGridKeyboardLayoutProvider: KeyboardLayoutProvider {
     self.keyboardContext = keyboardContext
   }
 
-  /// 豆包风格数字九宫格（c40 截图）：左列划动符号 + 左下「符号」；中间 1-9、「返回」0 空格；
-  /// 右列 ⌫ / . / 回车（回车竖跨最后两行，最后一行右下占位隐藏）。
+  /// 豆包风格数字九宫格（r7 以伊森同机真机 IMG_1427 为准）：左列划动符号（% + - *）+ 左下「符号」；
+  /// 中间 1-9，最下一行「返回」0「.」；右列 ⌫ / 空格 / @ / 回车（各占一行，不再竖跨两行）。
   public var isDoubaoLayout: Bool {
     keyboardContext.isDoubaoStyleEnabled && keyboardContext.deviceType == .phone && !keyboardContext.isKeyboardFloating
   }
@@ -93,11 +93,33 @@ open class NumericNineGridKeyboardLayoutProvider: KeyboardLayoutProvider {
   }
 
   open func itemSizeHeight(for action: KeyboardAction, row: Int, index: Int, context: KeyboardContext) -> CGFloat {
+    if isDoubaoLayout { return doubaoRowHeight }
     let config = KeyboardLayoutConfiguration.standard(for: context)
     return config.rowHeight
   }
 
+  /// 豆包风格行高：26 键行高 × 55.75 / 56.5（IMG_1427 节距 55.75pt），随键盘高度滑杆一起缩放。
+  public var doubaoRowHeight: CGFloat {
+    let row = KeyboardLayoutConfiguration.standard(for: keyboardContext).rowHeight
+    return (row * DoubaoLayerMetrics.numericRowHeight / 56.5 * 4).rounded() / 4
+  }
+
+  /// 豆包风格按键区顶部空白：四行合计与 26 键四行等高，差值放在顶上（≈3pt）。
+  public var doubaoTopSpacer: CGFloat {
+    let row = KeyboardLayoutConfiguration.standard(for: keyboardContext).rowHeight
+    return max(0, 4 * (row - doubaoRowHeight))
+  }
+
+  /// 豆包风格按键内边距：上 3 / 下 4.25（按行高等比）、左右 3.27pt（按屏宽等比）。
+  public var doubaoInsets: UIEdgeInsets {
+    let rh = doubaoRowHeight
+    let h = keyboardContext.doubaoPortraitWidth * DoubaoLayerMetrics.numericHorizontalInsetRatio
+    return UIEdgeInsets(top: rh * DoubaoLayerMetrics.numericInsetTop / DoubaoLayerMetrics.numericRowHeight, left: h,
+                        bottom: rh * DoubaoLayerMetrics.numericInsetBottom / DoubaoLayerMetrics.numericRowHeight, right: h)
+  }
+
   open func itemInsets(for action: KeyboardAction, row: Int, index: Int, context: KeyboardContext) -> UIEdgeInsets {
+    if isDoubaoLayout, keyboardContext.interfaceOrientation.isPortrait { return doubaoInsets }
     let config = KeyboardLayoutConfiguration.standard(for: context)
     switch action {
     case .characterMargin, .none: return .zero
@@ -136,6 +158,7 @@ open class NumericNineGridKeyboardLayoutProvider: KeyboardLayoutProvider {
     for actions: KeyboardActionRows,
     context: KeyboardContext
   ) -> KeyboardActions {
+    if isDoubaoLayout { return [.space] }
     let action: KeyboardAction = keyboardContext.rightSymbolProcessByRimeOnNineGridOfNumericKeyboard
       ? .characterOfDark(".")
       : .symbolOfDark(.init(char: "."))
@@ -149,7 +172,6 @@ open class NumericNineGridKeyboardLayoutProvider: KeyboardLayoutProvider {
     for actions: KeyboardActionRows,
     context: KeyboardContext
   ) -> KeyboardActions {
-    if isDoubaoLayout { return [keyboardReturnAction(for: context)] }
     let action: KeyboardAction = keyboardContext.rightSymbolProcessByRimeOnNineGridOfNumericKeyboard
       ? .characterOfDark("@")
       : .symbolOfDark(.init(char: "@"))
@@ -174,15 +196,18 @@ open class NumericNineGridKeyboardLayoutProvider: KeyboardLayoutProvider {
     for actions: KeyboardActionRows,
     context: KeyboardContext
   ) -> KeyboardActions {
-    if isDoubaoLayout { return [.space, .none] }
+    if isDoubaoLayout {
+      let dot: KeyboardAction = keyboardContext.rightSymbolProcessByRimeOnNineGridOfNumericKeyboard ? .character(".") : .symbol(.init(char: "."))
+      return [dot, keyboardReturnAction(for: context)]
+    }
     return [.space, keyboardReturnAction(for: context)]
   }
 
   /// 最后面一行（空格所在行）小的按钮(如 `Return` 键)的宽度。
   /// 注意：当系统为最后一行添加了更多的按键，则会使用此宽度
   open func smallBottomWidth(for context: KeyboardContext) -> KeyboardLayoutItemWidth {
-    // 豆包风格：左右两列连内边距各占 0.19 行宽（c40：左列 0.187、右列 0.191）。
-    if isDoubaoLayout, keyboardContext.interfaceOrientation.isPortrait { return .percentage(0.19) }
+    // 豆包风格：左右两列连内边距各占 173/943 = 0.1835 行宽（IMG_1427：可见 159px + 两侧各 7px）。
+    if isDoubaoLayout, keyboardContext.interfaceOrientation.isPortrait { return .percentage(DoubaoLayerMetrics.numericEdgeColumnRatio) }
     return .percentage(keyboardContext.interfaceOrientation.isPortrait ? 0.165 : 0.135)
   }
 }

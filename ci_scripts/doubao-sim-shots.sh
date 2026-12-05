@@ -196,6 +196,26 @@ shot "21-light-letters-default.png" light default
 # r4：输入拼音 wzry（与真机 IMG_1394/1395 同口径：普通「换行」回车、备忘录式非安全输入框）
 shot "22-light-wzry.png"           light default "$(T input:wzry)"
 shot "23-dark-wzry.png"            dark  default "$(T input:wzry)"
+# r7（3.2.6）：其他键盘层对照伊森同机真机截图 IMG_1424–1429（深色、普通「换行」回车、非安全输入框）
+shot "24-dark-numeric.png"         dark  default "$(T numeric)"
+shot "25-dark-symbol.png"          dark  default "$(T symbol)"
+shot "26-dark-toolbox.png"         dark  default "$(T toolbox)"
+shot "27-dark-toolbox2.png"        dark  default "$(T toolbox2)"
+shot "28-light-toolbox.png"        light default "$(T toolbox)"
+shot "29-dark-longpress-u.png"     dark  default "$(T longpress:u)"
+shot "30-dark-longpress-comma.png" dark  default "$(T longpress:comma)"
+shot "31-light-ninegrid.png"       light default "$(T ninegrid)"
+shot "32-dark-ninegrid.png"        dark  default "$(T ninegrid)"
+shot "33-dark-ninegrid-input.png"  dark  default "$(T ninegrid,input:64426)"
+shot "34-light-symbol.png"         light default "$(T symbol)"
+shot "35-light-numeric.png"        light default "$(T numeric)"
+# 键盘高度 85%：各层应一起变矮（最后截，截完复原 100%）
+shot "36-dark-h85-letters.png"     dark  default "$(T height:0.85)"
+shot "37-dark-h85-numeric.png"     dark  default "$(T numeric)"
+shot "38-dark-h85-ninegrid.png"    dark  default "$(T ninegrid)"
+shot "39-dark-h85-symbol.png"      dark  default "$(T symbol)"
+shot "40-dark-h85-toolbox.png"     dark  default "$(T toolbox)"
+shot "41-dark-h100-reset.png"      dark  default "$(T height:1.0)"
 xcrun simctl ui "$udid" appearance light || true
 
 # 键盘扩展的日志（排查键盘没出来时用）
