@@ -292,8 +292,8 @@ final class SymbolKey: UIControl {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    label.font = UIFont.systemFont(ofSize: titleFontSize)
-    label.frame = bounds.insetBy(dx: 2, dy: 0)
+    label.font = DoubaoLayerMetrics.symbolFont(for: title, size: titleFontSize)
+    label.frame = bounds.insetBy(dx: 2, dy: 0).offsetBy(dx: DoubaoLayerMetrics.inkCenteringOffset(for: title, size: titleFontSize), dy: 0)
     iconView.frame = bounds
     layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: cornerRadius).cgPath
   }

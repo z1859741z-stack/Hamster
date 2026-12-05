@@ -85,6 +85,17 @@ enum DoubaoLayerMetrics {
   static func categorySelectedBackground(dark: Bool) -> UIColor { dark ? DoubaoStyle.rgb(58, 58, 58) : DoubaoStyle.rgb(249, 249, 251) }
   /// 符号键文字 20pt（「%」墨迹约 27px）。
   static let symbolKeyFontSize: CGFloat = 20
+  /// 中文弯引号在真机上是圆头「66/99」形（苹方字形），SF 的是斜楔形：这几个字符改用系统苹方。
+  static func symbolFont(for title: String, size: CGFloat) -> UIFont {
+    if ["\u{201C}", "\u{201D}", "\u{2018}", "\u{2019}"].contains(title), let font = UIFont(name: "PingFangSC-Regular", size: size) {
+      return font
+    }
+    return UIFont.systemFont(ofSize: size)
+  }
+  /// 全角标点（，。、？！：；）的墨迹在字身左半边；真机上是居中的（IMG_1424 / IMG_1427 叠图量得右移 ≈10px = 0.22em）。
+  static func inkCenteringOffset(for title: String, size: CGFloat) -> CGFloat {
+    ["，", "。", "、", "？", "！", "：", "；"].contains(title) ? size * 0.22 : 0
+  }
 
   // MARK: - 工具箱（IMG_1425 / IMG_1426）
 
@@ -121,13 +132,18 @@ enum DoubaoLayerMetrics {
   // MARK: - 长按弹泡（IMG_1428「，。」/ IMG_1429「U」）
 
   /// 弹泡主体高 115px = 53.7pt，底边在按键顶上方 13px = 6pt（与行间缝一致），下方用与按键同宽的「柄」连到按键底。
-  /// 主体左右内边距 10–12px ≈ 5pt；选项格高 89px = 41.5pt、上下各 ≈6pt；单字选项格宽 ≈ 按键可见宽（80px），「换行」117px = 54.6pt。
-  /// 选中格 = 实心蓝（同蓝色回车键），圆角约 6pt；主体底色深色 ≈108（比字母键 94 亮），浅色为白（估值）。
+  /// r7 第二轮按像素重量（IMG_1429 U：主体 547–744px、蓝块 560–639；IMG_1428：主体 119–416px、蓝块 249–320）：
+  /// 主体左右内边距 13px = 6.07pt，格间距 12px = 5.6pt；字母格宽 = 按键可见宽（80px），标点单字格 72px = 33.6pt，「换行」105px = 49pt。
+  /// 标点键：选中格中心对准按键中心；字母键：选中格整体再左移一个格间距（蓝块左边在按键左边外 12px）。
+  /// 选项格高 89px = 41.5pt、上下各 ≈6pt；选中格 = 实心蓝（同蓝色回车键），圆角约 6pt；主体底色深色 ≈108（比字母键 94 亮），浅色为白（估值）。
   static let calloutBodyHeight: CGFloat = 53.7
   static let calloutBodyGap: CGFloat = 6
-  static let calloutPadding: CGFloat = 5
+  static let calloutPadding: CGFloat = 6.07
+  static let calloutSpacing: CGFloat = 5.6
+  static let calloutSymbolCellWidth: CGFloat = 33.6
+  static let calloutLetterShift: CGFloat = 5.6
   static let calloutCellHeight: CGFloat = 41.5
-  static let calloutWideCellWidth: CGFloat = 54.6
+  static let calloutWideCellWidth: CGFloat = 49
   static let calloutCellCornerRadius: CGFloat = 6
   static let calloutLetterFontSize: CGFloat = 21
   static let calloutWordFontSize: CGFloat = 16
@@ -166,7 +182,7 @@ enum DoubaoLocalSettings {
 
   /// 符号页「最近」：默认是 IMG_1424 截图里那 20 个。
   static var recentSymbols: [String] {
-    get { defaults.stringArray(forKey: recentSymbolsKey) ?? ["_", "—", ";", "#", "%", "&", "^", "*", "+", "=", "-", "/", ":", "~", "(", ")", "…", "@", "“", "”"] }
+    get { defaults.stringArray(forKey: recentSymbolsKey) ?? ["_", "—", ";", "#", "%", "&", "^", "*", "+", "=", "-", "/", ":", "～", "(", ")", "…", "@", "“", "”"] }
     set { defaults.set(Array(newValue.prefix(40)), forKey: recentSymbolsKey) }
   }
 

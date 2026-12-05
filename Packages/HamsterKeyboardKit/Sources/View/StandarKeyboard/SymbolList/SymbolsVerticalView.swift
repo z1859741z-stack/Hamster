@@ -145,6 +145,11 @@ private class SymbolsVerticalListView: UICollectionView {
       var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
       configuration.backgroundColor = .clear
       configuration.separatorConfiguration.color = doubaoOptions?.separatorColor ?? .secondarySystemFill
+      if doubaoOptions != nil {
+        // 豆包 123 左列（IMG_1427）：分隔线横贯整列，左右不留缩进。
+        configuration.separatorConfiguration.bottomSeparatorInsets = .zero
+        configuration.separatorConfiguration.topSeparatorInsets = .zero
+      }
       let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: layoutEnvironment)
       section.contentInsets = .zero
       section.interGroupSpacing = .zero

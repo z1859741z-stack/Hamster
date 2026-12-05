@@ -43,10 +43,10 @@ final class DoubaoToolboxView: UIView, UIScrollViewDelegate, UICollectionViewDat
     var symbolNames: [String] {
       switch self {
       case .voice: return ["mic"]
-      case .emoji: return ["face.smiling"]
+      case .emoji: return ["smiley", "face.smiling"]
       case .keyboardSelect: return ["keyboard"]
       case .smartTidy: return ["pencil.and.scribble", "wand.and.stars", "sparkles"]
-      case .phrases: return ["bolt.horizontal.circle", "text.bubble"]
+      case .phrases: return ["bolt.square", "bolt.horizontal.circle"]
       case .clipboard: return ["scissors"]
       case .customizeToolbar: return ["wand.and.stars.inverse", "wand.and.stars"]
       case .handwriting: return ["hand.point.up.left", "hand.draw"]
@@ -56,8 +56,17 @@ final class DoubaoToolboxView: UIView, UIScrollViewDelegate, UICollectionViewDat
       case .keyboardAdjust: return ["arrow.up.and.down.square", "arrow.up.and.down"]
       case .oneHanded: return ["iphone.gen3", "iphone"]
       case .sendAfterSpeak: return ["paperplane"]
-      case .moreSettings: return ["gearshape"]
+      case .moreSettings: return []
       case .help: return ["questionmark.circle"]
+      }
+    }
+
+    /// 图标旋转（IMG_1425/1426：剪刀刀口朝上、纸飞机朝右）。
+    var symbolRotation: CGFloat {
+      switch self {
+      case .clipboard: return -.pi / 2
+      case .sendAfterSpeak: return .pi / 4
+      default: return 0
       }
     }
 
@@ -599,7 +608,7 @@ private final class TileControl: UIControl {
     addSubview(iconView)
     addSubview(glyphLabel)
     addSubview(label)
-    if tool.symbolNames.isEmpty { glyphLabel.text = "繁" }
+    if tool == .traditional { glyphLabel.text = "繁" }
   }
 
   @available(*, unavailable)
@@ -615,15 +624,43 @@ private final class TileControl: UIControl {
     let iconBox = DoubaoLayerMetrics.tileIconSize * k
     let config = UIImage.SymbolConfiguration(pointSize: iconBox * 0.9, weight: .regular)
     if iconView.image == nil {
-      for name in tool.symbolNames {
+      if tool == .moreSettings {
+        iconView.image = Self.hexagonSettingsImage(size: iconBox)
+      }
+      for name in tool.symbolNames where iconView.image == nil {
         if let image = UIImage(systemName: name, withConfiguration: config) { iconView.image = image; break }
       }
+      iconView.transform = CGAffineTransform(rotationAngle: tool.symbolRotation)
     }
-    iconView.frame = CGRect(x: (bounds.width - iconBox * 1.4) / 2, y: DoubaoLayerMetrics.tileIconCenterY * k - iconBox * 0.7, width: iconBox * 1.4, height: iconBox * 1.4)
+    iconView.bounds = CGRect(x: 0, y: 0, width: iconBox * 1.4, height: iconBox * 1.4)
+    iconView.center = CGPoint(x: bounds.width / 2, y: DoubaoLayerMetrics.tileIconCenterY * k)
+    let iconFrame = CGRect(x: (bounds.width - iconBox * 1.4) / 2, y: DoubaoLayerMetrics.tileIconCenterY * k - iconBox * 0.7, width: iconBox * 1.4, height: iconBox * 1.4)
     glyphLabel.font = UIFont.systemFont(ofSize: iconBox * 1.15, weight: .medium)
-    glyphLabel.frame = iconView.frame
+    glyphLabel.frame = iconFrame
     label.font = UIFont.systemFont(ofSize: DoubaoLayerMetrics.tileLabelFontSize * k)
     label.frame = CGRect(x: 2, y: DoubaoLayerMetrics.tileLabelCenterY * k - 9 * k, width: bounds.width - 4, height: 18 * k)
+  }
+
+  /// 「更多设置」：圆角六边形 + 中间小圆（代码绘制，形似 IMG_1426）。
+  static func hexagonSettingsImage(size: CGFloat) -> UIImage {
+    let s = size
+    return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { _ in
+      let c = CGPoint(x: s / 2, y: s / 2), r = s * 0.48
+      let path = UIBezierPath()
+      for i in 0..<6 {
+        let a = CGFloat(i) * .pi / 3 - .pi / 2
+        let p = CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a))
+        if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+      }
+      path.close()
+      path.lineWidth = max(1.2, s * 0.075)
+      path.lineJoinStyle = .round
+      UIColor.black.setStroke()
+      path.stroke()
+      let inner = UIBezierPath(arcCenter: c, radius: s * 0.17, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+      inner.lineWidth = path.lineWidth
+      inner.stroke()
+    }.withRenderingMode(.alwaysTemplate)
   }
 }
 

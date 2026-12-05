@@ -57,17 +57,18 @@ final class DoubaoLongPressCallout: UIView {
   /// 按按键可见框（在宿主视图坐标里）摆放；k = 屏宽/440，vs = 竖向缩放。
   func place(keyFrame: CGRect, cornerRadius: CGFloat, in container: CGRect, k: CGFloat, vs: CGFloat) {
     let padding = DoubaoLayerMetrics.calloutPadding * k
-    let spacing = 2 * k
-    let single = keyFrame.width * 0.95
+    let spacing = DoubaoLayerMetrics.calloutSpacing * k
+    let isLetterCallout = options.allSatisfy { $0.title.count == 1 && ($0.title.first?.isLetter ?? false) }
+    let single = isLetterCallout ? keyFrame.width : min(keyFrame.width, DoubaoLayerMetrics.calloutSymbolCellWidth * k)
     let widths = options.map { $0.isWide ? DoubaoLayerMetrics.calloutWideCellWidth * k : single }
     let bodyWidth = padding * 2 + widths.reduce(0, +) + spacing * CGFloat(max(0, widths.count - 1))
     let bodyHeight = DoubaoLayerMetrics.calloutBodyHeight * vs
     let bodyBottom = keyFrame.minY - DoubaoLayerMetrics.calloutBodyGap * vs
-    // 默认选中格的中心对准按键中心，再夹在键盘范围内。
+    // 默认选中格的中心对准按键中心（字母键再左移一个格间距，IMG_1429），再夹在键盘范围内。
     var offsetToSelected = padding
     for i in 0 ..< selectedIndex { offsetToSelected += widths[i] + spacing }
     offsetToSelected += widths[selectedIndex] / 2
-    var bodyX = keyFrame.midX - offsetToSelected
+    var bodyX = keyFrame.midX - offsetToSelected - (isLetterCallout ? DoubaoLayerMetrics.calloutLetterShift * k : 0)
     bodyX = min(max(bodyX, container.minX + 2), container.maxX - 2 - bodyWidth)
     let body = CGRect(x: bodyX, y: bodyBottom - bodyHeight, width: bodyWidth, height: bodyHeight)
     let total = body.union(keyFrame)
@@ -87,7 +88,9 @@ final class DoubaoLongPressCallout: UIView {
       defer { x += width + spacing }
       return CGRect(x: x, y: localBody.midY - cellHeight / 2, width: width, height: cellHeight)
     }
-    for (label, cell) in zip(labels, cellFrames) { label.frame = cell }
+    for (label, cell) in zip(labels, cellFrames) {
+      label.frame = cell.offsetBy(dx: DoubaoLayerMetrics.inkCenteringOffset(for: label.text ?? "", size: label.font.pointSize), dy: 0)
+    }
     selection.layer.cornerRadius = DoubaoLayerMetrics.calloutCellCornerRadius * k
     updateSelection()
   }

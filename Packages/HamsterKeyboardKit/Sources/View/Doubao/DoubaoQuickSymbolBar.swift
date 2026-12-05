@@ -26,7 +26,7 @@ final class DoubaoQuickSymbolBar: UIView {
     for symbol in DoubaoLayerMetrics.quickSymbols {
       let button = UIButton(type: .custom)
       button.setTitle(symbol, for: .normal)
-      button.titleLabel?.font = UIFont.systemFont(ofSize: DoubaoLayerMetrics.quickSymbolFontSize)
+      button.titleLabel?.font = DoubaoLayerMetrics.symbolFont(for: symbol, size: DoubaoLayerMetrics.quickSymbolFontSize)
       button.addTarget(self, action: #selector(symbolTapped(_:)), for: .touchUpInside)
       scrollView.addSubview(button)
       buttons.append(button)
@@ -63,7 +63,8 @@ final class DoubaoQuickSymbolBar: UIView {
     scrollView.frame = CGRect(x: 0, y: 0, width: max(0, separatorX - 0.5), height: bounds.height)
     let cell = DoubaoLayerMetrics.quickSymbolCellWidth * k
     for (index, button) in buttons.enumerated() {
-      button.frame = CGRect(x: CGFloat(index) * cell, y: centerY - 20, width: cell, height: 40)
+      let shift = DoubaoLayerMetrics.inkCenteringOffset(for: button.title(for: .normal) ?? "", size: DoubaoLayerMetrics.quickSymbolFontSize)
+      button.frame = CGRect(x: CGFloat(index) * cell + shift, y: centerY - 20, width: cell, height: 40)
     }
     scrollView.contentSize = CGSize(width: CGFloat(buttons.count) * cell, height: bounds.height)
     let sepHeight = DoubaoCandidateMetrics.separatorHeight * vs * k
