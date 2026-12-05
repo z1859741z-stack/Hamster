@@ -45,6 +45,12 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     // setupNextKeyboardBehavior()
     // KeyboardUrlOpener.shared.controller = self
     setupCombineRIMEInput()
+    // 豆包风格工具箱改了键盘高度 / 键盘类型（键盘本机设置）：重建键盘视图，新行高、新主键盘立刻生效。
+    NotificationCenter.default.addObserver(forName: .hamsterDoubaoRebuildKeyboard, object: nil, queue: .main) { [weak self] _ in
+      guard let self = self else { return }
+      self.view.subviews.filter { $0 is KeyboardRootView }.forEach { $0.removeFromSuperview() }
+      self.viewWillSetupKeyboard()
+    }
   }
 
   override open func viewWillAppear(_ animated: Bool) {
@@ -122,7 +128,30 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     case "shift": setKeyboardType(.chinese(.uppercased))
     case "caps": setKeyboardType(.chinese(.capsLocked))
     case "english": setKeyboardType(.alphabetic(.lowercased))
+    case "ninegrid": setKeyboardType(.chineseNineGrid)
+    case "toolbox", "toolbox2":
+      (view.subviews.first { $0 is KeyboardRootView } as? KeyboardRootView)?.showToolbox(page: part == "toolbox2" ? 1 : 0)
     default:
+      if part.hasPrefix("height:"), let value = Double(part.dropFirst("height:".count)) {
+        // 模拟「键盘调节」滑杆：写键盘本机设置并重建键盘视图（核对各层是否一起缩放）。
+        DoubaoLocalSettings.setHeightScale(value, base: keyboardContext.hamsterConfiguration?.keyboard?.keyboardHeightScale ?? 1.0)
+        NotificationCenter.default.post(name: .hamsterDoubaoRebuildKeyboard, object: nil)
+        return
+      }
+      if part.hasPrefix("longpress:") {
+        var target = String(part.dropFirst("longpress:".count))
+        if target == "comma" { target = "," }
+        func find(_ view: UIView) -> KeyboardButton? {
+          if let button = view as? KeyboardButton, case .character(let char) = button.item.action, char.lowercased() == target { return button }
+          for sub in view.subviews { if let found = find(sub) { return found } }
+          return nil
+        }
+        if let button = find(view) {
+          button.updateButtonStyle(isPressed: true)
+          _ = button.showDoubaoLongPressIfNeeded()
+        }
+        return
+      }
       if part.hasPrefix("input:") {
         // 先清空 RIME：键盘视图被重建时（深色截图实测）第二个控制器会再执行一次，不清空就会叠成「nihaonihao」。
         rimeContext.reset()

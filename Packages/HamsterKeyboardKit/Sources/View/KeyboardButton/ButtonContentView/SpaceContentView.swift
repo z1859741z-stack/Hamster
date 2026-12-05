@@ -82,9 +82,9 @@ class SpaceContentView: NibLessView {
     DoubaoGlyphView(kind: .spaceWave, primaryColor: style.foregroundColor ?? .label, isDark: keyboardContext.hasDarkColorScheme)
   }()
 
-  /// 豆包风格数字九宫格：空格键显示「␣」图标、不显示文字（r_num9_full）。
+  /// 豆包风格数字九宫格：旧版（r_num9_full）空格键显示「␣」；r7 真机 IMG_1427 改为右列文字「空格」，不再画 ␣。
   private var isDoubaoSpaceBarApplicable: Bool {
-    keyboardContext.isDoubaoStyleEnabled
+    false && keyboardContext.isDoubaoStyleEnabled
       && keyboardContext.deviceType == .phone
       && !keyboardContext.isKeyboardFloating
       && keyboardContext.keyboardType.isNumberNineGrid
@@ -97,7 +97,7 @@ class SpaceContentView: NibLessView {
   /// 中文 26 键 + 中文模式显示声波、隐藏文字；英文（含中文键盘切到英文模式）显示 "space"。
   private func updateDoubaoWave() {
     guard isDoubaoWaveApplicable else { return }
-    let showWave = keyboardContext.keyboardType.isChinesePrimaryKeyboard && !rimeContext.asciiMode
+    let showWave = (keyboardContext.keyboardType.isChinesePrimaryKeyboard || keyboardContext.keyboardType.isChineseNineGrid) && !rimeContext.asciiMode
     waveView.isHidden = !showWave
     textView.isHidden = showWave
   }

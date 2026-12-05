@@ -31,9 +31,18 @@ class SymbolsVerticalView: NibLessView {
 
   private var collectionDelegateBuilder: () -> UICollectionViewDelegate
 
+  /// 豆包风格：每格固定高度（列表高 / 可见格数）、字号、分隔线颜色（IMG_1427 左列）。nil 时沿用系统自适应。
+  struct DoubaoOptions {
+    var visibleCount: Int
+    var fontSize: CGFloat
+    var separatorColor: UIColor
+  }
+
+  private let doubaoOptions: DoubaoOptions?
+
   /// 符号列表视图
   private lazy var symbolsVerticalListView: SymbolsVerticalListView = {
-    let view = SymbolsVerticalListView(style: style, keyboardContext: keyboardContext, actionHandler: actionHandler, dataBuilder: dataBuilder)
+    let view = SymbolsVerticalListView(style: style, keyboardContext: keyboardContext, actionHandler: actionHandler, dataBuilder: dataBuilder, doubaoOptions: doubaoOptions)
     view.translatesAutoresizingMaskIntoConstraints = false
     view.delegate = collectionDelegateBuilder()
     return view
@@ -46,8 +55,10 @@ class SymbolsVerticalView: NibLessView {
     keyboardContext: KeyboardContext,
     actionHandler: KeyboardActionHandler,
     dataBuilder: @escaping InitDataBuilder,
-    collectionDelegateBuilder: @escaping () -> UICollectionViewDelegate
+    collectionDelegateBuilder: @escaping () -> UICollectionViewDelegate,
+    doubaoOptions: DoubaoOptions? = nil
   ) {
+    self.doubaoOptions = doubaoOptions
     self.style = style
     self.keyboardContext = keyboardContext
     self.actionHandler = actionHandler
@@ -91,6 +102,9 @@ class SymbolsVerticalView: NibLessView {
     super.layoutSubviews()
 
     setupAppearance()
+    if let options = doubaoOptions, bounds.height > 0 {
+      symbolsVerticalListView.updateDoubaoCellHeight(bounds.height / CGFloat(max(1, options.visibleCount)))
+    }
   }
 
   func setStyle(_ style: NonStandardKeyboardStyle) {
@@ -117,17 +131,20 @@ private class SymbolsVerticalListView: UICollectionView {
   private let dataBuilder: InitDataBuilder
 
   public var diffalbeDataSource: UICollectionViewDiffableDataSource<Int, String>!
+  private let doubaoOptions: SymbolsVerticalView.DoubaoOptions?
+  private var doubaoCellHeight: CGFloat = 0
 
   // MARK: - Initialization
 
-  init(style: NonStandardKeyboardStyle, keyboardContext: KeyboardContext, actionHandler: KeyboardActionHandler, dataBuilder: @escaping InitDataBuilder) {
+  init(style: NonStandardKeyboardStyle, keyboardContext: KeyboardContext, actionHandler: KeyboardActionHandler, dataBuilder: @escaping InitDataBuilder, doubaoOptions: SymbolsVerticalView.DoubaoOptions? = nil) {
+    self.doubaoOptions = doubaoOptions
     self.style = style
     self.keyboardContext = keyboardContext
     self.actionHandler = actionHandler
     let layout = UICollectionViewCompositionalLayout(sectionProvider: { _, layoutEnvironment in
       var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
       configuration.backgroundColor = .clear
-      configuration.separatorConfiguration.color = .secondarySystemFill
+      configuration.separatorConfiguration.color = doubaoOptions?.separatorColor ?? .secondarySystemFill
       let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: layoutEnvironment)
       section.contentInsets = .zero
       section.interGroupSpacing = .zero
@@ -167,10 +184,20 @@ private class SymbolsVerticalListView: UICollectionView {
     setupAppearance()
   }
 
+  func updateDoubaoCellHeight(_ height: CGFloat) {
+    guard abs(height - doubaoCellHeight) > 0.25 else { return }
+    doubaoCellHeight = height
+    var snapshot = diffalbeDataSource.snapshot()
+    snapshot.reconfigureItems(snapshot.itemIdentifiers)
+    diffalbeDataSource.apply(snapshot, animatingDifferences: false)
+  }
+
   // MARK: - Functional
 
   func symbolCellRegistration() -> UICollectionView.CellRegistration<SymbolCell, String> {
     UICollectionView.CellRegistration { [unowned self] cell, _, item in
+      cell.doubaoFixedHeight = doubaoOptions == nil ? nil : (doubaoCellHeight > 0 ? doubaoCellHeight : nil)
+      cell.doubaoFontSize = doubaoOptions?.fontSize
       cell.updateWithSymbol(item, style: style)
     }
   }

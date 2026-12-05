@@ -214,6 +214,43 @@ class KeyboardRootView: NibLessView {
     setupAppearance()
 
     combine()
+
+    if let toolbar = toolbarView as? KeyboardToolbarView {
+      toolbar.onToolboxTap = { [weak self] in self?.showToolbox() }
+    }
+    // 「键盘调节」拖完滑杆会重建整个键盘视图：重建后回到工具箱那一页。
+    if DoubaoToolboxView.reopenPanel != nil, keyboardContext.isDoubaoStyleEnabled {
+      showToolbox()
+    }
+  }
+
+  // MARK: - 豆包风格工具箱
+
+  private var toolboxView: DoubaoToolboxView?
+
+  /// 打开工具箱：盖住工具栏和键盘区（下面两层先隐藏，键盘高度不变）。
+  func showToolbox(page: Int = 0) {
+    guard toolboxView == nil else { return }
+    let view = DoubaoToolboxView(keyboardContext: keyboardContext, actionHandler: actionHandler) { [weak self] in
+      self?.hideToolbox()
+    }
+    view.frame = bounds
+    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    addSubview(view)
+    toolboxView = view
+    toolbarView.isHidden = true
+    primaryKeyboardView.isHidden = true
+    if page > 0 {
+      view.layoutIfNeeded()
+      view.scrollToPage(page)
+    }
+  }
+
+  func hideToolbox() {
+    toolboxView?.removeFromSuperview()
+    toolboxView = nil
+    toolbarView.isHidden = false
+    primaryKeyboardView.isHidden = false
   }
 
   deinit {
@@ -385,6 +422,7 @@ class KeyboardRootView: NibLessView {
 
           primaryKeyboardView = keyboardView
           addSubview(primaryKeyboardView)
+          if let toolbox = toolboxView { bringSubviewToFront(toolbox); primaryKeyboardView.isHidden = true }
 
           // 工具栏收缩时约束
           toolbarCollapseDynamicConstraints = createToolbarCollapseDynamicConstraints()
@@ -398,6 +436,7 @@ class KeyboardRootView: NibLessView {
           primaryKeyboardView.removeFromSuperview()
           primaryKeyboardView = keyboardView
           addSubview(primaryKeyboardView)
+          if let toolbox = toolboxView { bringSubviewToFront(toolbox); primaryKeyboardView.isHidden = true }
           NSLayoutConstraint.activate(createNoToolbarConstraints())
         }
       }
@@ -439,6 +478,16 @@ class KeyboardRootView: NibLessView {
 
     // 生成临时键盘
     var tempKeyboardView: UIView? = nil
+    // 豆包风格符号页（IMG_1424）：iPhone 非浮动时代替分类符号键盘。
+    if keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating {
+      switch keyboardType {
+      case .classifySymbolic, .classifySymbolicOfLight:
+        let view = DoubaoSymbolKeyboard(keyboardContext: keyboardContext, actionHandler: actionHandler)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        return view
+      default: break
+      }
+    }
     switch keyboardType {
     case .numericNineGrid:
       tempKeyboardView = numericNineGridKeyboardView

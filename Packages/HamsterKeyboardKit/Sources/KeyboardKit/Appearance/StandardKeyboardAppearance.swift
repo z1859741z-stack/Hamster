@@ -384,6 +384,11 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
        keyboardContext.keyboardType.isNumberNineGrid, action == .keyboardType(.classifySymbolicOfLight) {
       return "符号"
     }
+    // 豆包风格数字九宫格：右列空格键写「空格」（IMG_1427）。
+    if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, !keyboardContext.isKeyboardFloating,
+       keyboardContext.keyboardType.isNumberNineGrid, action == .space {
+      return "空格"
+    }
     return action.standardButtonText(for: keyboardContext)
   }
 
@@ -487,10 +492,11 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
 
   /// 豆包风格下这个按键是不是「白键」（字母、空格、，。、中英切换等），否则是灰色功能键。
   private func isDoubaoLightKey(_ action: KeyboardAction) -> Bool {
-    // 数字九宫格（豆包 123 层，c40 截图）：「返回」「0」空格是白键，「符号」与右列 ⌫ / . 是灰键。
+    // 数字九宫格（豆包 123 层，r7 真机 IMG_1427）：数字、「返回」「.」是白键；左列、「符号」与右列 ⌫ / 空格 / @ 是灰键。
     if keyboardContext.keyboardType.isNumberNineGrid {
       switch action {
-      case .returnLastKeyboard, .space: return true
+      case .returnLastKeyboard: return true
+      case .space: return false
       case .keyboardType: return false
       default: break
       }
@@ -501,8 +507,8 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
     case .keyboardType(let type):
       if action.isClassifySymbolicOfLight { return true }
       // 中/英切换键在 26 键主键盘上是白键（ref4）；数字/符号层上的「返回」类按键仍是灰色功能键。
-      let onPrimary = keyboardContext.keyboardType.isChinesePrimaryKeyboard || keyboardContext.keyboardType.isAlphabetic
-      return onPrimary && (type.isAlphabetic || type.isChinesePrimaryKeyboard)
+      let onPrimary = keyboardContext.keyboardType.isChinesePrimaryKeyboard || keyboardContext.keyboardType.isAlphabetic || keyboardContext.keyboardType.isChineseNineGrid
+      return onPrimary && (type.isAlphabetic || type.isChinesePrimaryKeyboard || type.isChineseNineGrid)
     default:
       break
     }
@@ -624,6 +630,22 @@ open class StandardKeyboardAppearance: KeyboardAppearance {
     }
     // 豆包风格（r3 真机对照 3.2.1 同机截图按比例换算）：「123」17pt（19pt 时比真机大 11%）、「符号」15pt、
     // 其余切换键文字 17pt、回车文字 16pt（「换行」与真机一致）、字母 21pt 常规字重（23pt 中粗时大 9%、笔画偏粗）。
+    // 豆包风格数字九宫格（IMG_1427）：数字与「.」20.5pt、「@」19pt；「空格」「返回」16pt 同 26 键回车，「符号」15pt。
+    if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, keyboardContext.keyboardType.isNumberNineGrid {
+      switch action {
+      case .space, .returnLastKeyboard: return 16
+      case .symbol(let symbol) where symbol.char == "@": return DoubaoLayerMetrics.numericAtFontSize
+      case .symbolOfDark(let symbol) where symbol.char == "@": return DoubaoLayerMetrics.numericAtFontSize
+      case .characterOfDark(let char) where char == "@": return DoubaoLayerMetrics.numericAtFontSize
+      case .symbol, .character: return DoubaoLayerMetrics.numericDigitFontSize
+      default: break
+      }
+    }
+    // 豆包风格九宫格：「ABC」等 19pt、「@/.」17pt、「重输」16pt（无真机参考，估值）。
+    if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone, keyboardContext.keyboardType.isChineseNineGrid {
+      if case .chineseNineGrid(let symbol) = action { return symbol.char.count > 3 ? 17 : 19 }
+      if action == .cleanSpellingArea { return 16 }
+    }
     if isDoubaoStyleEnabled, keyboardContext.deviceType == .phone {
       if case .keyboardType = action {
         let text = buttonText(for: action)

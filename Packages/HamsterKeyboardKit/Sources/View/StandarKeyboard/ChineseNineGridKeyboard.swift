@@ -44,7 +44,11 @@ public class ChineseNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
         snapshot.appendItems(keyboardContext.symbolsOfChineseNineGridKeyboard, toSection: 0)
         $0.apply(snapshot, animatingDifferences: false)
       },
-      collectionDelegateBuilder: { [unowned self] in self }
+      collectionDelegateBuilder: { [unowned self] in self },
+      doubaoOptions: keyboardLayoutProvider.isDoubaoLayout(keyboardContext)
+        ? .init(visibleCount: 4, fontSize: DoubaoLayerMetrics.numericSideSymbolFontSize,
+                separatorColor: DoubaoLayerMetrics.numericSideSeparator(dark: keyboardContext.hasDarkColorScheme))
+        : nil
     )
     view.translatesAutoresizingMaskIntoConstraints = false
     return view
@@ -52,8 +56,8 @@ public class ChineseNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
 
   /// 符号列表容器视图，为了添加 insets
   private lazy var symbolsListContainerView: UIView = {
-    // 九宫格自身的 insets
-    let insets = keyboardLayoutProvider.insets
+    // 九宫格自身的 insets（豆包风格与按键同一套）
+    let insets = keyboardLayoutProvider.isDoubaoLayout(keyboardContext) ? DoubaoLayerMetrics.gridGeometry(for: keyboardContext).insets : keyboardLayoutProvider.insets
 
     let container = UIView(frame: .zero)
     container.backgroundColor = .clear
@@ -203,13 +207,14 @@ public class ChineseNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
     var returnButton: KeyboardButton?
 
     // 左侧符号栏约束
-    staticConstraints.append(symbolsListContainerView.topAnchor.constraint(equalTo: topAnchor))
+    let topSpacer = keyboardLayoutProvider.isDoubaoLayout(keyboardContext) ? DoubaoLayerMetrics.gridGeometry(for: keyboardContext).topSpacer : 0
+    staticConstraints.append(symbolsListContainerView.topAnchor.constraint(equalTo: topAnchor, constant: topSpacer))
     staticConstraints.append(symbolsListContainerView.leadingAnchor.constraint(equalTo: leadingAnchor))
 
     for row in keyboardRows {
       for button in row {
         // 按键高度约束（高度包含 insets 部分）
-        let heightConstant = layoutConfig.rowHeight
+        let heightConstant = rowHeightForButtons
         if button.row == 2 && button.column + 1 == row.endIndex { // 第3行的最后一列是回车键，因为跨行，需要加2倍高度, 所以不添加高度约束
           returnButton = button
         } else {
@@ -237,7 +242,7 @@ public class ChineseNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
 
         if button.row == 0 {
           // 首行添加按键相对视图的 top 约束
-          staticConstraints.append(button.topAnchor.constraint(equalTo: topAnchor))
+          staticConstraints.append(button.topAnchor.constraint(equalTo: topAnchor, constant: topSpacer))
         } else {
           // 其他列添加相对上一行的符号约束
           // 其他行添加按键相对上一行按键的 top 约束
@@ -309,8 +314,13 @@ public class ChineseNineGridKeyboard: KeyboardTouchView, UICollectionViewDelegat
     // 注意：临时变量缓存计算属性的值，避免重复计算
     let layoutConfig = layoutConfig
     dynamicHeightConstraints.forEach {
-      $0.constant = layoutConfig.rowHeight
+      $0.constant = rowHeightForButtons
     }
+  }
+
+  /// 行高：豆包风格用数字九宫格同一套（55.75pt 节距，随键盘高度滑杆缩放）。
+  private var rowHeightForButtons: CGFloat {
+    keyboardLayoutProvider.isDoubaoLayout(keyboardContext) ? DoubaoLayerMetrics.gridGeometry(for: keyboardContext).rowHeight : layoutConfig.rowHeight
   }
 }
 

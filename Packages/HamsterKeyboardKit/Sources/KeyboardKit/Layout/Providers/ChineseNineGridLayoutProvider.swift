@@ -54,9 +54,15 @@ public class ChineseNineGridLayoutProvider: KeyboardLayoutProvider {
     }
   }
 
+  /// 豆包风格（iPhone 竖屏非浮动）：与数字九宫格（IMG_1427）同一套网格——左右列 0.1835W、行节距 55.75pt、内边距 3 / 4.25 / 3.27pt。
+  /// 九宫格本身没有豆包真机截图，排列沿用本键盘原有的（左符号列、右列 ⌫ / 重输 / 回车竖跨两行），属估值。
+  public func isDoubaoLayout(_ context: KeyboardContext) -> Bool {
+    context.isDoubaoStyleEnabled && context.deviceType == .phone && !context.isKeyboardFloating && context.interfaceOrientation.isPortrait
+  }
+
   open func item(for action: KeyboardAction, row: Int, index: Int, context: KeyboardContext) -> KeyboardLayoutItem {
     let size = itemSize(for: action, row: row, index: index, context: context)
-    let insets = Self.insets
+    let insets = isDoubaoLayout(context) ? DoubaoLayerMetrics.gridGeometry(for: context).insets : Self.insets
     let swipes = itemSwipes(for: action, row: row, index: index, context: context)
     return KeyboardLayoutItem(action: action, size: size, insets: insets, swipes: swipes)
   }
@@ -75,6 +81,7 @@ public class ChineseNineGridLayoutProvider: KeyboardLayoutProvider {
   }
 
   open func itemSizeHeight(for action: KeyboardAction, row: Int, index: Int, context: KeyboardContext) -> CGFloat {
+    if isDoubaoLayout(context) { return DoubaoLayerMetrics.gridGeometry(for: context).rowHeight }
     let config = KeyboardLayoutConfiguration.standard(for: context)
     return config.rowHeight
   }
@@ -114,7 +121,8 @@ public class ChineseNineGridLayoutProvider: KeyboardLayoutProvider {
   /// 最后面一行（空格所在行）小的按钮(如 `Return` 键)的宽度。
   /// 注意：当系统为最后一行添加了更多的按键，则会使用此宽度
   open func smallBottomWidth(for context: KeyboardContext) -> KeyboardLayoutItemWidth {
-    .percentage(context.interfaceOrientation.isPortrait ? 0.165 : 0.135)
+    if isDoubaoLayout(context) { return .percentage(DoubaoLayerMetrics.numericEdgeColumnRatio) }
+    return .percentage(context.interfaceOrientation.isPortrait ? 0.165 : 0.135)
   }
 
   /**
@@ -124,6 +132,8 @@ public class ChineseNineGridLayoutProvider: KeyboardLayoutProvider {
    在普通键盘第三行 input 类型按钮的左右两侧，显示的系统按钮（如删除键，Shift键）的布局 item 的宽度
    */
   open func lowerSystemButtonWidth(for context: KeyboardContext) -> KeyboardLayoutItemWidth {
+    // 豆包风格：「123」「中/英」各 0.155 行宽（估值），空格占剩余。
+    if isDoubaoLayout(context) { return .percentage(0.155) }
     return .percentage(0.13)
   }
 }
