@@ -148,6 +148,18 @@ enum DoubaoLayerMetrics {
   static let calloutLetterFontSize: CGFloat = 21
   static let calloutWordFontSize: CGFloat = 16
   static func calloutBackground(dark: Bool) -> UIColor { dark ? DoubaoStyle.rgb(108, 108, 110) : .white }
+  // 九宫格长按横条（3.2.7 r8，伊森真机 IMG_1434/1435，943px 宽 ≈ 2.143px/pt）。
+  static let stripHeight: CGFloat = 51.8
+  static let stripGap: CGFloat = 5.1
+  static let stripPadding: CGFloat = 9.2
+  static let stripCellPitch: CGFloat = 27.75
+  static let stripCellWidth: CGFloat = 27.5
+  static let stripCellHeight: CGFloat = 36
+  static let stripScreenMargin: CGFloat = 4.2
+  static let stripCornerRadius: CGFloat = 9
+  static let stripFontSize: CGFloat = 17
+  /// 深色横条底色无真机参考（估值，同 26 键弹泡）。
+  static func stripBackground(dark: Bool) -> UIColor { calloutBackground(dark: dark) }
 }
 
 /// 键盘扩展自己沙盒里的本机设置（不需要完全访问；不写组目录）。
@@ -197,4 +209,6 @@ enum DoubaoLocalSettings {
 extension Notification.Name {
   /// 工具箱「键盘调节」/「键盘选择」改了本机设置后，请控制器重建键盘视图。
   static let hamsterDoubaoRebuildKeyboard = Notification.Name("hamster.doubao.rebuildKeyboard")
+  /// 豆包风格长按空格「移动光标」模式开/关（userInfo["active"]: Bool）。
+  static let hamsterDoubaoCursorMode = Notification.Name("hamster.doubao.cursorMode")
 }

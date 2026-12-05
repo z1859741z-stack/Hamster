@@ -129,7 +129,7 @@ public extension KeyboardAction {
         var char = symbol.char
         // 将 ADGJMPTW 转 23456789
         switch char {
-        case "@/.": char = "@"
+        case "@#", "@/.": char = "@"
         case "ABC": char = "2"
         case "DEF": char = "3"
         case "GHI": char = "4"
@@ -208,7 +208,7 @@ public extension KeyboardAction {
         var char = symbol.char
         // 将 ADGJMPTW 转 23456789
         switch char {
-        case "@/.": char = "@"
+        case "@#", "@/.": char = "@"
         case "ABC": char = "2"
         case "DEF": char = "3"
         case "GHI": char = "4"

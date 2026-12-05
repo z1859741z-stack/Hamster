@@ -209,6 +209,16 @@ shot "32-dark-ninegrid.png"        dark  default "$(T ninegrid)"
 shot "33-dark-ninegrid-input.png"  dark  default "$(T ninegrid,input:64426)"
 shot "34-light-symbol.png"         light default "$(T symbol)"
 shot "35-light-numeric.png"        light default "$(T numeric)"
+# r8（3.2.7）：九宫格对照伊森真机 IMG_1430/1431/1434/1435/1436
+shot "42-light-longpress-wxyz.png"   light default "$(T ninegrid,longpress:wxyz)"
+shot "43-light-longpress-at.png"     light default "$(T ninegrid,longpress:at)"
+shot "44-light-ninegrid-cursor.png"  light default "$(T ninegrid,longpress:space)"
+shot "45-dark-longpress-wxyz.png"    dark  default "$(T ninegrid,longpress:wxyz)"
+shot "46-light-ninegrid-input.png"   light default "$(T ninegrid,input:64426)"
+shot "47-light-letters-cursor.png"   light default "$(T longpress:space)"
+shot "48-dark-ninegrid-cursor.png"   dark  default "$(T ninegrid,longpress:space)"
+# 回到 26 键后应切回 rime_ice（nihao 出拼音候选，不是数字）
+shot "49-light-back-to-26-input.png" light default "$(T ninegrid,input:64,chinese,input:nihao)"
 # 键盘高度 85%：各层应一起变矮（最后截，截完复原 100%）
 shot "36-dark-h85-letters.png"     dark  default "$(T height:0.85)"
 shot "37-dark-h85-numeric.png"     dark  default "$(T numeric)"
@@ -218,7 +228,105 @@ shot "40-dark-h85-toolbox.png"     dark  default "$(T toolbox)"
 shot "41-dark-h100-reset.png"      dark  default "$(T height:1.0)"
 xcrun simctl ui "$udid" appearance light || true
 
+# ---- r8（3.2.7）：覆盖安装后个人词库是否还在 ----
+# 键盘扩展的沙盒在 mac 上的路径：Containers/Data/PluginKitPlugin/<UUID>（按 metadata plist 里的 identifier 找）。
+if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
+  devroot="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data"
+  # 组容器：按 metadata 里的组 id 找（get_app_container 取组时在这台机器上返回空）
+  for d in "$devroot"/Containers/Shared/AppGroup/*; do
+    m="$d/.com.apple.mobile_container_manager.metadata.plist"
+    if [ -f "$m" ] && /usr/libexec/PlistBuddy -c "Print :MCMMetadataIdentifier" "$m" 2>/dev/null | grep -qx "group.dev.fuxiao.app.Hamster"; then group_dir="$d"; fi
+  done
+  log "persist test group dir: $group_dir"
+  kb_container() {
+    for d in "$devroot"/Containers/Data/PluginKitPlugin/*; do
+      m="$d/.com.apple.mobile_container_manager.metadata.plist"
+      [ -f "$m" ] || continue
+      if /usr/libexec/PlistBuddy -c "Print :MCMMetadataIdentifier" "$m" 2>/dev/null | grep -qx "$keyboard_bundle_id"; then echo "$d"; return; fi
+    done
+  }
+  dump_userdb() {
+    local tag="$1" kc; kc="$(kb_container)"
+    {
+      echo "== $tag $(date) container=$kc"
+      [ -n "$kc" ] && find "$kc/Documents/Rime" -maxdepth 3 \( -name "*.userdb" -o -path "*.userdb/*" -o -name "*.userdb.txt" \) -exec ls -ld {} \; 2>/dev/null
+      [ -n "$kc" ] && for f in "$kc"/Documents/Rime/rime_ice.userdb/*; do [ -f "$f" ] && printf '%s\t%s\t%s\n' "$(basename "$f")" "$(wc -c < "$f")" "$(grep -a -c 'ni hao' "$f" 2>/dev/null)"; done
+      [ -n "$kc" ] && strings -n 4 "$kc"/Documents/Rime/rime_ice.userdb/*.log "$kc"/Documents/Rime/rime_ice.userdb/*.ldb 2>/dev/null | grep -a "hao\|shi\|de" | head -10
+      for d in "$devroot"/Containers/Data/Application/*; do
+        m="$d/.com.apple.mobile_container_manager.metadata.plist"
+        if [ -f "$m" ] && /usr/libexec/PlistBuddy -c "Print :MCMMetadataIdentifier" "$m" 2>/dev/null | grep -qx "$app_bundle_id"; then
+          echo "-- main app mirror:"; find "$d/Library/Application Support/HamsterPersist" -maxdepth 3 2>&1 | sed "s|$d||" | head -20
+        fi
+      done
+      echo "-- group UserDictBackup:"; [ -n "$group_dir" ] && ls -la "$group_dir/InputSchema/UserDictBackup" 2>&1 | head -20
+      echo "-- group custom/settings:"; [ -n "$group_dir" ] && ls -la "$group_dir/InputSchema" 2>&1 | head -30
+    } >> "$out/persist-test.txt" 2>&1
+  }
+  log "persist test: learn a word"
+  xcrun simctl ui "$udid" appearance light || true
+  # 26 键：输入 nihao，选第 3 个候选 → 词库里多一条用户记录。
+  # librime 把最近一次上屏的学习先放在待提交事务里（方便退格撤销），下一次上屏才写进 LevelDB，所以再上屏一次 shi。
+  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T chinese,input:nihao,select:2,input:shi,select:0,input:de,select:0)" || true
+  sleep 22
+  xcrun simctl io "$udid" screenshot --type=png "$out/50-persist-learned.png" || true
+  xcrun simctl terminate "$udid" "$host_bundle_id" || true
+  sleep 4
+  dump_userdb "after-learn"
+  # 覆盖安装：同一个 App，build 号 +1，重新签名后 simctl install（与真机覆盖安装同一路径，容器保留）
+  for plist in "$app/Info.plist" "$app"/PlugIns/*.appex/Info.plist; do
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 9999" "$plist" || true
+  done
+  for ext in "$app"/PlugIns/*.appex; do
+    name="$(basename "$ext" .appex)"; ent="$root/$name/$name.entitlements"
+    if [ -f "$ent" ]; then codesign --force --sign - --timestamp=none --entitlements "$ent" "$ext" >> "$out/codesign.log" 2>&1; else codesign --force --sign - --timestamp=none "$ext" >> "$out/codesign.log" 2>&1; fi
+  done
+  codesign --force --sign - --timestamp=none --entitlements "$root/Hamster/HamsterDebug.entitlements" "$app" >> "$out/codesign.log" 2>&1 || true
+  xcrun simctl install "$udid" "$app" && log "reinstalled over (build 9999)" || log "reinstall failed"
+  dump_userdb "after-reinstall-before-launch"
+  xcrun simctl launch "$udid" "$app_bundle_id" || true
+  sleep 25
+  xcrun simctl io "$udid" screenshot --type=png "$out/51-persist-main-app.png" || true
+  xcrun simctl terminate "$udid" "$app_bundle_id" || true
+  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T input:nihao)" || true
+  sleep 18
+  xcrun simctl io "$udid" screenshot --type=png "$out/52-persist-after-reinstall.png" || true
+  xcrun simctl terminate "$udid" "$host_bundle_id" || true
+  sleep 4
+  dump_userdb "after-reinstall-and-use"
+  # 模拟「键盘扩展换了新沙盒」：删掉键盘沙盒里的词库与键盘本机偏好（恢复标记），再弹键盘，应从组里备份恢复。
+  kc="$(kb_container)"
+  if [ -n "$kc" ] && [ -d "$group_dir/InputSchema/UserDictBackup" ]; then
+    # 键盘进程必须真的退出，下一次弹键盘才是冷启动（恢复只在引擎启动前跑）。
+    # 模拟器里的进程就是宿主 mac 上的进程：simctl spawn killall 在 sim3 里没杀掉（同一 PID 继续用已删的词库），改用宿主 pkill 并确认。
+    xcrun simctl terminate "$udid" "$host_bundle_id" 2>/dev/null || true
+    for i in 1 2 3 4 5; do
+      pkill -9 -f "HamsterKeyboard.appex/HamsterKeyboard" 2>/dev/null || true
+      xcrun simctl spawn "$udid" launchctl list 2>/dev/null | awk '/HamsterKeyboard/ {print $1}' | while read -r pid; do [ "$pid" != "-" ] && kill -9 "$pid" 2>/dev/null; done
+      sleep 2
+      pgrep -f "HamsterKeyboard.appex/HamsterKeyboard" >/dev/null || break
+    done
+    echo "keyboard processes after kill: $(pgrep -f 'HamsterKeyboard.appex/HamsterKeyboard' | tr '\n' ' ')" >> "$out/persist-test.txt"
+    rm -rf "$kc"/Documents/Rime/*.userdb
+    touch "$kc/Documents/Rime/.debug-reset-restore"
+    dump_userdb "simulated-new-container"
+    xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T input:nihao)" || true
+    sleep 18
+    xcrun simctl io "$udid" screenshot --type=png "$out/53-persist-restored.png" || true
+    xcrun simctl terminate "$udid" "$host_bundle_id" || true
+    sleep 3
+    dump_userdb "after-restore"
+    { echo "-- keyboard sandbox Rime/:"; ls -la "$kc/Documents/Rime" 2>&1 | head -40; } >> "$out/persist-test.txt"
+    if grep -a -q "ni hao" "$kc"/Documents/Rime/rime_ice.userdb/* 2>/dev/null || strings -n 4 "$kc"/Documents/Rime/rime_ice.userdb/* 2>/dev/null | grep -q "ni hao"; then
+      echo "RESTORE-RESULT: PASS (learned word back in new keyboard container)" >> "$out/persist-test.txt"
+    else
+      echo "RESTORE-RESULT: FAIL" >> "$out/persist-test.txt"
+    fi
+  else
+    echo "no group UserDictBackup (keyboard could not write to group without full access?) - restore test skipped" >> "$out/persist-test.txt"
+  fi
+fi
+
 # 键盘扩展的日志（排查键盘没出来时用）
-xcrun simctl spawn "$udid" log show --last 3m --style compact --predicate 'process CONTAINS "HamsterKeyboard" OR subsystem CONTAINS "Hamster"' > "$out/keyboard-log.txt" 2>&1 || true
+xcrun simctl spawn "$udid" log show --last 6m --info --style compact --predicate 'process CONTAINS "HamsterKeyboard" OR subsystem CONTAINS "Hamster"' > "$out/keyboard-log.txt" 2>&1 || true
 ls -la "$out"
 exit 0

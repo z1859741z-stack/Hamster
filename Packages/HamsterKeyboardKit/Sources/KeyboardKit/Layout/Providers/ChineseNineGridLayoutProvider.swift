@@ -10,7 +10,7 @@ import UIKit
 /// 中文九宫格布局
 public class ChineseNineGridLayoutProvider: KeyboardLayoutProvider {
   static let actionRows: KeyboardActionRows = [
-    [.chineseNineGrid(Symbol(char: "@/.")), .chineseNineGrid(Symbol(char: "ABC")), .chineseNineGrid(Symbol(char: "DEF")), .backspace],
+    [.chineseNineGrid(Symbol(char: "@#")), .chineseNineGrid(Symbol(char: "ABC")), .chineseNineGrid(Symbol(char: "DEF")), .backspace],
     // TODO: 分词
 //    [.delimiter, .chineseNineGrid(Symbol(char: "ABC")), .chineseNineGrid(Symbol(char: "DEF")), .backspace],
     [.chineseNineGrid(Symbol(char: "GHI")), .chineseNineGrid(Symbol(char: "JKL")), .chineseNineGrid(Symbol(char: "MNO")), .cleanSpellingArea],
@@ -132,8 +132,9 @@ public class ChineseNineGridLayoutProvider: KeyboardLayoutProvider {
    在普通键盘第三行 input 类型按钮的左右两侧，显示的系统按钮（如删除键，Shift键）的布局 item 的宽度
    */
   open func lowerSystemButtonWidth(for context: KeyboardContext) -> KeyboardLayoutItemWidth {
-    // 豆包风格：「123」「中/英」各 0.155 行宽（估值），空格占剩余。
-    if isDoubaoLayout(context) { return .percentage(0.155) }
+    // 豆包风格（3.2.7 r8，伊森真机 IMG_1430/1431 九键量得：123 = 180–292px、空格 306–636、中英 650–763，943px 宽）：
+    // 「123」「中/英」各 0.1345 行宽（含按键内边距），空格占剩余。
+    if isDoubaoLayout(context) { return .percentage(0.1345) }
     return .percentage(0.13)
   }
 }

@@ -257,6 +257,51 @@ class KeyboardRootView: NibLessView {
     subviews.forEach { $0.removeFromSuperview() }
   }
 
+  // MARK: - 豆包风格移动光标模式
+
+  private var cursorModeLabel: UILabel?
+
+  /// 长按空格到时（IMG_1436）：按键只留底色（文字、图标、左侧符号列内容都隐藏），
+  /// 工具栏内容隐藏，换成居中的灰字「上下左右移动光标」；松手恢复。
+  func setDoubaoCursorMode(_ active: Bool) {
+    guard keyboardContext.isDoubaoStyleEnabled, toolboxView == nil else { return }
+    guard active != (cursorModeLabel != nil) else { return }
+    func walk(_ view: UIView) {
+      if let button = view as? KeyboardButton {
+        button.buttonContentView.subviews.forEach { $0.alpha = active ? 0 : 1 }
+        return
+      }
+      if let list = view as? UICollectionView {
+        list.visibleCells.forEach { $0.contentView.alpha = active ? 0 : 1 }
+        list.isUserInteractionEnabled = !active
+        // 列表分隔线画在 cell 上：整体淡掉内容层即可。
+        list.subviews.filter { !($0 is UICollectionViewCell) }.forEach { $0.alpha = active ? 0 : 1 }
+        list.visibleCells.forEach { $0.backgroundView?.alpha = 1 }
+        list.visibleCells.forEach { cell in cell.subviews.filter { $0 !== cell.contentView && $0 !== cell.backgroundView }.forEach { $0.alpha = active ? 0 : 1 } }
+        return
+      }
+      view.subviews.forEach(walk)
+    }
+    walk(primaryKeyboardView)
+    toolbarView.subviews.forEach { $0.alpha = active ? 0 : 1 }
+    if active {
+      let label = UILabel()
+      label.text = "上下左右移动光标"
+      label.textAlignment = .center
+      label.font = .systemFont(ofSize: 16)
+      label.textColor = DoubaoStyle.toolbarForeground(dark: keyboardContext.hasDarkColorScheme)
+      // 真机 IMG_1436：文字中心比工具栏中心低约 2.5pt。
+      label.frame = toolbarView.frame.offsetBy(dx: 0, dy: 2.5)
+      label.autoresizingMask = [.flexibleWidth]
+      label.isUserInteractionEnabled = false
+      addSubview(label)
+      cursorModeLabel = label
+    } else {
+      cursorModeLabel?.removeFromSuperview()
+      cursorModeLabel = nil
+    }
+  }
+
   override func setupAppearance() {
     // 液态玻璃（iOS 26 样式）开关不改背景：背景和 b24 一样近乎透明，系统自己的键盘底色透上来。
     // （b27 把各层背景设成 .clear 后，按键被系统整体压暗、还多出两条横向细线，已回退。）
@@ -344,6 +389,14 @@ class KeyboardRootView: NibLessView {
   }
 
   func combine() {
+    // 豆包风格长按空格「移动光标」模式（3.2.7，IMG_1436）
+    NotificationCenter.default.publisher(for: .hamsterDoubaoCursorMode)
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] in
+        self?.setDoubaoCursorMode(($0.userInfo?["active"] as? Bool) ?? false)
+      }
+      .store(in: &subscriptions)
+
     // 在开启工具栏的状态下，根据候选状态调节候选栏区域大小
     if keyboardContext.enableToolbar {
       keyboardContext.$candidatesViewState

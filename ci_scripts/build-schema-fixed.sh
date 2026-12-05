@@ -89,8 +89,10 @@ cp -a "$WORK/src/ice/others/docs/Credits.md" "$WORK/shared/Licenses/rime-ice-Cre
 # Drop everything the engine never loads, from both the shared-data tree and
 # the user-data source tree, so both zips stay slim.
 # - double_pinyin*.schema.yaml: double-pinyin schemas (schema_list is rime_ice only)
-# - t9.schema.yaml: the 9-key keyboard converts digits to pinyin in code and
-#   uses rime_ice; the t9 schema itself is never selected
+# - t9.schema.yaml is KEPT since 3.2.7: the 9-key keyboard sends digit key
+#   codes 2-9 and auto-selects the t9 schema (rime_ice's "中文九键", which
+#   __includes rime_ice.schema.yaml and maps pinyin spellings to digits).
+#   Without it 9-key typing committed bare digits.
 # - cn_dicts/41448.dict.yaml: commented out of rime_ice.dict.yaml's import_tables
 # - others/: repo extras (README images, docs, iRime themes, no_lua_schema
 #   variants, patch examples, plum recipes, Go build tools) — never loaded
@@ -104,7 +106,7 @@ cp -a "$WORK/src/ice/others/docs/Credits.md" "$WORK/shared/Licenses/rime-ice-Cre
 #   download, which no schema imports (it is luna_pinyin's corpus).
 for d in "$WORK/shared" "$WORK/src/ice"; do
   rm -f "$d"/double_pinyin.schema.yaml "$d"/double_pinyin_*.schema.yaml \
-    "$d"/t9.schema.yaml "$d"/cn_dicts/41448.dict.yaml "$d"/recipe.yaml \
+    "$d"/cn_dicts/41448.dict.yaml "$d"/recipe.yaml \
     "$d"/en_dicts/cn_en_abc.txt "$d"/en_dicts/cn_en_double_pinyin.txt \
     "$d"/en_dicts/cn_en_flypy.txt "$d"/en_dicts/cn_en_jiajia.txt \
     "$d"/en_dicts/cn_en_mspy.txt "$d"/en_dicts/cn_en_sogou.txt \
@@ -152,7 +154,7 @@ for path in (shared, ice):
         if bad: raise SystemExit(f'corrupt ZIP member: {bad}')
 with zipfile.ZipFile(shared) as z:
     names = set(z.namelist())
-    required = {'default.yaml', 'hamster.yaml', 'rime_ice.schema.yaml', 'rime_ice.dict.yaml'}
+    required = {'default.yaml', 'hamster.yaml', 'rime_ice.schema.yaml', 'rime_ice.dict.yaml', 't9.schema.yaml'}
     missing = sorted(required - names)
     if missing: raise SystemExit('SharedSupport missing: ' + ', '.join(missing))
     if not any(n.startswith('Licenses/') for n in names): raise SystemExit('license payload missing')

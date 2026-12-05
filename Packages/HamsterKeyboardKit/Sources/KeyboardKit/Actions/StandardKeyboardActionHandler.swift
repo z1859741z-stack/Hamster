@@ -33,7 +33,18 @@ open class StandardKeyboardActionHandler: NSObject, KeyboardActionHandler {
   public var textDocumentProxy: UITextDocumentProxy { keyboardContext.textDocumentProxy }
 
   /// 空格拖动手势是否激活
-  public var isSpaceDragGestureActive = false
+  /// 豆包风格（3.2.7，IMG_1436）：激活/结束时通知键盘根视图进入/退出「移动光标」模式（隐藏按键文字、工具栏换成提示）。
+  public var isSpaceDragGestureActive = false {
+    didSet {
+      guard oldValue != isSpaceDragGestureActive else { return }
+      if !isSpaceDragGestureActive { doubaoVerticalSteps = 0 }
+      guard keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone else { return }
+      NotificationCenter.default.post(name: .hamsterDoubaoCursorMode, object: nil, userInfo: ["active": isSpaceDragGestureActive])
+    }
+  }
+
+  /// 豆包风格移动光标模式：已经上下移动的行数（相对激活位置）。
+  private var doubaoVerticalSteps = 0
 
   /// 空格拖动手势的激活位置
   private var spaceDragActivationLocation: CGPoint?
@@ -405,10 +416,46 @@ private extension StandardKeyboardActionHandler {
     guard isSpaceDragGestureActive else { return }
     let activationLocation = spaceDragActivationLocation ?? currentLocation
     spaceDragActivationLocation = activationLocation
+    if keyboardContext.isDoubaoStyleEnabled, keyboardContext.deviceType == .phone {
+      // 「上下左右移动光标」：横向照旧（去掉竖向阈值），竖向每 28pt 移一行。
+      spaceDragGestureHandler.handleDragGesture(
+        from: activationLocation,
+        to: CGPoint(x: currentLocation.x, y: activationLocation.y)
+      )
+      let steps = Int((currentLocation.y - activationLocation.y) / 28)
+      if steps != doubaoVerticalSteps {
+        let delta = steps - doubaoVerticalSteps
+        doubaoVerticalSteps = steps
+        for _ in 0 ..< abs(delta) {
+          let offset = Self.verticalCursorOffset(up: delta < 0, before: textDocumentProxy.documentContextBeforeInput ?? "", after: textDocumentProxy.documentContextAfterInput ?? "")
+          if offset != 0 { textDocumentProxy.adjustTextPosition(byCharacterOffset: offset) }
+        }
+      }
+      return
+    }
     spaceDragGestureHandler.handleDragGesture(
       from: activationLocation,
       to: currentLocation
     )
+  }
+
+  /// 按换行符算「上一行/下一行同一列」要移动的字符数（只认 \n，不认自动折行）。
+  static func verticalCursorOffset(up: Bool, before: String, after: String) -> Int {
+    let beforeChars = Array(before)
+    let column: Int
+    if let nl = beforeChars.lastIndex(of: "\n") { column = beforeChars.count - nl - 1 } else { column = beforeChars.count }
+    if up {
+      guard let nl = beforeChars.lastIndex(of: "\n") else { return -beforeChars.count }
+      let prev = beforeChars[..<nl]
+      let prevStart = prev.lastIndex(of: "\n").map { $0 + 1 } ?? 0
+      let prevLength = nl - prevStart
+      return -(column + 1 + max(0, prevLength - column))
+    }
+    let afterChars = Array(after)
+    guard let nl = afterChars.firstIndex(of: "\n") else { return afterChars.count }
+    let rest = afterChars[(nl + 1)...]
+    let nextLength = rest.firstIndex(of: "\n").map { $0 - nl - 1 } ?? rest.count
+    return nl + 1 + min(column, nextLength)
   }
 
   /// 尝试更新空格拖动操作状态
