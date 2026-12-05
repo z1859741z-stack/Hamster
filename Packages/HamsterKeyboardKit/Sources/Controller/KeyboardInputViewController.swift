@@ -143,6 +143,7 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     case "caps": setKeyboardType(.chinese(.capsLocked))
     case "english": setKeyboardType(.alphabetic(.lowercased))
     case "ninegrid": setKeyboardType(.chineseNineGrid)
+    case "chinese": setKeyboardType(.chinese(.lowercased))
     case "toolbox", "toolbox2":
       (view.subviews.first { $0 is KeyboardRootView } as? KeyboardRootView)?.showToolbox(page: part == "toolbox2" ? 1 : 0)
     default:

@@ -218,7 +218,7 @@ shot "46-light-ninegrid-input.png"   light default "$(T ninegrid,input:64426)"
 shot "47-light-letters-cursor.png"   light default "$(T longpress:space)"
 shot "48-dark-ninegrid-cursor.png"   dark  default "$(T ninegrid,longpress:space)"
 # 回到 26 键后应切回 rime_ice（nihao 出拼音候选，不是数字）
-shot "49-light-back-to-26-input.png" light default "$(T ninegrid,input:64,english,input:x)"
+shot "49-light-back-to-26-input.png" light default "$(T ninegrid,input:64,chinese,input:nihao)"
 # 键盘高度 85%：各层应一起变矮（最后截，截完复原 100%）
 shot "36-dark-h85-letters.png"     dark  default "$(T height:0.85)"
 shot "37-dark-h85-numeric.png"     dark  default "$(T numeric)"
@@ -232,6 +232,12 @@ xcrun simctl ui "$udid" appearance light || true
 # 键盘扩展的沙盒在 mac 上的路径：Containers/Data/PluginKitPlugin/<UUID>（按 metadata plist 里的 identifier 找）。
 if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
   devroot="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data"
+  # 组容器：按 metadata 里的组 id 找（get_app_container 取组时在这台机器上返回空）
+  for d in "$devroot"/Containers/Shared/AppGroup/*; do
+    m="$d/.com.apple.mobile_container_manager.metadata.plist"
+    if [ -f "$m" ] && /usr/libexec/PlistBuddy -c "Print :MCMMetadataIdentifier" "$m" 2>/dev/null | grep -qx "group.dev.fuxiao.app.Hamster"; then group_dir="$d"; fi
+  done
+  log "persist test group dir: $group_dir"
   kb_container() {
     for d in "$devroot"/Containers/Data/PluginKitPlugin/*; do
       m="$d/.com.apple.mobile_container_manager.metadata.plist"
@@ -244,16 +250,18 @@ if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
     {
       echo "== $tag $(date) container=$kc"
       [ -n "$kc" ] && find "$kc/Documents/Rime" -maxdepth 3 \( -name "*.userdb" -o -path "*.userdb/*" -o -name "*.userdb.txt" \) -exec ls -ld {} \; 2>/dev/null
-      [ -n "$kc" ] && for f in "$kc"/Documents/Rime/rime_ice.userdb/*; do [ -f "$f" ] && printf '%s\t%s\n' "$(basename "$f")" "$(grep -a -c 'ni hao' "$f" 2>/dev/null)"; done
+      [ -n "$kc" ] && for f in "$kc"/Documents/Rime/rime_ice.userdb/*; do [ -f "$f" ] && printf '%s\t%s\t%s\n' "$(basename "$f")" "$(wc -c < "$f")" "$(grep -a -c 'ni hao' "$f" 2>/dev/null)"; done
+      [ -n "$kc" ] && strings -n 4 "$kc"/Documents/Rime/rime_ice.userdb/*.log "$kc"/Documents/Rime/rime_ice.userdb/*.ldb 2>/dev/null | grep -a "hao\|shi\|de" | head -10
       echo "-- group UserDictBackup:"; [ -n "$group_dir" ] && ls -la "$group_dir/InputSchema/UserDictBackup" 2>&1 | head -20
       echo "-- group custom/settings:"; [ -n "$group_dir" ] && ls -la "$group_dir/InputSchema" 2>&1 | head -30
     } >> "$out/persist-test.txt" 2>&1
   }
   log "persist test: learn a word"
   xcrun simctl ui "$udid" appearance light || true
-  # 26 键：输入 nihao，选第 3 个候选 → 词库里多一条用户记录
-  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T input:nihao,select:2)" || true
-  sleep 16
+  # 26 键：输入 nihao，选第 3 个候选 → 词库里多一条用户记录。
+  # librime 把最近一次上屏的学习先放在待提交事务里（方便退格撤销），下一次上屏才写进 LevelDB，所以再上屏一次 shi。
+  xcrun simctl launch --terminate-running-process "$udid" "$host_bundle_id" -returnKeyType default -text "$(T chinese,input:nihao,select:2,input:shi,select:0,input:de,select:0)" || true
+  sleep 22
   xcrun simctl io "$udid" screenshot --type=png "$out/50-persist-learned.png" || true
   xcrun simctl terminate "$udid" "$host_bundle_id" || true
   sleep 4
@@ -298,6 +306,6 @@ if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
 fi
 
 # 键盘扩展的日志（排查键盘没出来时用）
-xcrun simctl spawn "$udid" log show --last 3m --style compact --predicate 'process CONTAINS "HamsterKeyboard" OR subsystem CONTAINS "Hamster"' > "$out/keyboard-log.txt" 2>&1 || true
+xcrun simctl spawn "$udid" log show --last 6m --info --style compact --predicate 'process CONTAINS "HamsterKeyboard" OR subsystem CONTAINS "Hamster"' > "$out/keyboard-log.txt" 2>&1 || true
 ls -la "$out"
 exit 0

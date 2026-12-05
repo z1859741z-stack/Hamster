@@ -290,7 +290,8 @@ class KeyboardRootView: NibLessView {
       label.textAlignment = .center
       label.font = .systemFont(ofSize: 16)
       label.textColor = DoubaoStyle.toolbarForeground(dark: keyboardContext.hasDarkColorScheme)
-      label.frame = toolbarView.frame
+      // 真机 IMG_1436：文字中心比工具栏中心低约 2.5pt。
+      label.frame = toolbarView.frame.offsetBy(dx: 0, dy: 2.5)
       label.autoresizingMask = [.flexibleWidth]
       label.isUserInteractionEnabled = false
       addSubview(label)
