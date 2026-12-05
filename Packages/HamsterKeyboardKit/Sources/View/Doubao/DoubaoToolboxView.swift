@@ -43,7 +43,7 @@ final class DoubaoToolboxView: UIView, UIScrollViewDelegate, UICollectionViewDat
     var symbolNames: [String] {
       switch self {
       case .voice: return ["mic"]
-      case .emoji: return ["smiley", "face.smiling"]
+      case .emoji: return []
       case .keyboardSelect: return ["keyboard"]
       case .smartTidy: return ["pencil.and.scribble", "wand.and.stars", "sparkles"]
       case .phrases: return ["bolt.square", "bolt.horizontal.circle"]
@@ -626,6 +626,8 @@ private final class TileControl: UIControl {
     if iconView.image == nil {
       if tool == .moreSettings {
         iconView.image = Self.hexagonSettingsImage(size: iconBox)
+      } else if tool == .emoji {
+        iconView.image = Self.smileyImage(size: iconBox)
       }
       for name in tool.symbolNames where iconView.image == nil {
         if let image = UIImage(systemName: name, withConfiguration: config) { iconView.image = image; break }
@@ -639,6 +641,26 @@ private final class TileControl: UIControl {
     glyphLabel.frame = iconFrame
     label.font = UIFont.systemFont(ofSize: DoubaoLayerMetrics.tileLabelFontSize * k)
     label.frame = CGRect(x: 2, y: DoubaoLayerMetrics.tileLabelCenterY * k - 9 * k, width: bounds.width - 4, height: 18 * k)
+  }
+
+  /// 「表情」：线框笑脸（系统 smiley 在 iOS 26 上是实心的，与 IMG_1425 不像，改为代码绘制）。
+  static func smileyImage(size: CGFloat) -> UIImage {
+    let s = size
+    return UIGraphicsImageRenderer(size: CGSize(width: s, height: s)).image { _ in
+      let c = CGPoint(x: s / 2, y: s / 2), line = max(1.2, s * 0.075)
+      UIColor.black.setStroke()
+      UIColor.black.setFill()
+      let face = UIBezierPath(arcCenter: c, radius: s * 0.46, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+      face.lineWidth = line
+      face.stroke()
+      for dx in [-0.16, 0.16] {
+        UIBezierPath(arcCenter: CGPoint(x: c.x + s * CGFloat(dx), y: c.y - s * 0.1), radius: s * 0.055, startAngle: 0, endAngle: .pi * 2, clockwise: true).fill()
+      }
+      let smile = UIBezierPath(arcCenter: CGPoint(x: c.x, y: c.y - s * 0.02), radius: s * 0.24, startAngle: .pi * 0.15, endAngle: .pi * 0.85, clockwise: true)
+      smile.lineWidth = line
+      smile.lineCapStyle = .round
+      smile.stroke()
+    }.withRenderingMode(.alwaysTemplate)
   }
 
   /// 「更多设置」：圆角六边形 + 中间小圆（代码绘制，形似 IMG_1426）。

@@ -57,9 +57,9 @@ enum DoubaoLayerMetrics {
   /// 符号中心 x 40.5、131、220、307、395、482、570、658.5、744.5、834px：每格 88.2px = 41.1pt，从屏左边起排。
   static let quickSymbols = ["，", "？", "@", ".", "/", "：", "～", "-", "。", "！", "、", "；", "“", "”", "（", "）", "…", "#", "*", "&"]
   static let quickSymbolCellWidth: CGFloat = 41.1
-  /// 符号字号同候选字 20pt，中心距键盘顶 41.7pt（与候选栏同一基准）。
+  /// 符号字号同候选字 20pt，中心距键盘顶 40.4pt（r7 第二轮叠图：41.7 时整体低 ≈3px，上移 1.3pt）。
   static let quickSymbolFontSize: CGFloat = 20
-  static let quickSymbolCenterY: CGFloat = 41.7
+  static let quickSymbolCenterY: CGFloat = 40.4
   /// 细竖线 x 842.5px（距右 47.1pt），1pt 宽；「×」墨迹 24px = 11.2pt，中心距右 24.3pt、距键盘顶 40.1pt。
   static let quickSeparatorTrailing: CGFloat = 47.1
   static let quickCloseTrailing: CGFloat = 24.3
