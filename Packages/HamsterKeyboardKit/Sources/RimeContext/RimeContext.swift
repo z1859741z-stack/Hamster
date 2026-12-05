@@ -221,8 +221,10 @@ public extension RimeContext {
     }
 
     // 3.2.7：键盘沙盒是新的（新装 / 重签后键盘扩展换了沙盒）而组里有词库备份时，先把学到的词拷回来。
+    // 引擎启动前文件最一致：顺手把词库备份到组里（需要完全访问；内容没变不拷）。
     if !hasFullAccess {
       FileManager.restoreKeyboardUserDictionariesIfNeeded()
+      FileManager.backupKeyboardUserDictionariesToAppGroup()
     }
 
     // 整句语言模型：user_data_dir 里放指向键盘包内 .gram 的符号链接（只读 mmap，不复制）。

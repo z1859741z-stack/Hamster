@@ -252,6 +252,12 @@ if [ "${DOUBAO_PERSIST_TEST:-1}" = "1" ]; then
       [ -n "$kc" ] && find "$kc/Documents/Rime" -maxdepth 3 \( -name "*.userdb" -o -path "*.userdb/*" -o -name "*.userdb.txt" \) -exec ls -ld {} \; 2>/dev/null
       [ -n "$kc" ] && for f in "$kc"/Documents/Rime/rime_ice.userdb/*; do [ -f "$f" ] && printf '%s\t%s\t%s\n' "$(basename "$f")" "$(wc -c < "$f")" "$(grep -a -c 'ni hao' "$f" 2>/dev/null)"; done
       [ -n "$kc" ] && strings -n 4 "$kc"/Documents/Rime/rime_ice.userdb/*.log "$kc"/Documents/Rime/rime_ice.userdb/*.ldb 2>/dev/null | grep -a "hao\|shi\|de" | head -10
+      for d in "$devroot"/Containers/Data/Application/*; do
+        m="$d/.com.apple.mobile_container_manager.metadata.plist"
+        if [ -f "$m" ] && /usr/libexec/PlistBuddy -c "Print :MCMMetadataIdentifier" "$m" 2>/dev/null | grep -qx "$app_bundle_id"; then
+          echo "-- main app mirror:"; find "$d/Library/Application Support/HamsterPersist" -maxdepth 3 2>&1 | sed "s|$d||" | head -20
+        fi
+      done
       echo "-- group UserDictBackup:"; [ -n "$group_dir" ] && ls -la "$group_dir/InputSchema/UserDictBackup" 2>&1 | head -20
       echo "-- group custom/settings:"; [ -n "$group_dir" ] && ls -la "$group_dir/InputSchema" 2>&1 | head -30
     } >> "$out/persist-test.txt" 2>&1

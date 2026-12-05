@@ -114,11 +114,11 @@ public extension FileManager {
       if fm.fileExists(atPath: dst.path) { try fm.removeItem(at: dst) }
       try fm.moveItem(at: temp, to: dst)
       UserDefaults.standard.set(signature, forKey: keyboardBackupSignatureKey)
-      Logger.statistics.info("userdb backup to app group: \(items.count) items")
+      Logger.statistics.notice("userdb backup to app group: \(items.count) items")
       return true
     } catch {
       try? fm.removeItem(at: temp)
-      Logger.statistics.info("userdb backup skipped (no full access?): \(error.localizedDescription)")
+      Logger.statistics.notice("userdb backup skipped (no full access?): \(error.localizedDescription)")
       return false
     }
   }
@@ -161,7 +161,7 @@ public extension FileManager {
         restored += 1
       }
       UserDefaults.standard.set(true, forKey: keyboardRestoreCheckedKey)
-      Logger.statistics.info("userdb restored from app group backup: \(restored) items")
+      Logger.statistics.notice("userdb restored from app group backup: \(restored) items")
     } catch {
       Logger.statistics.error("userdb restore error: \(error.localizedDescription)")
     }
