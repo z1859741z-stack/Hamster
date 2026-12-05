@@ -23,15 +23,15 @@ public enum HapticIntensity: Int, CaseIterable, Hashable, Identifiable {
   public var text: String {
     switch self {
     case .softImpact:
-      return "超轻"
+      return "1 很轻"
     case .lightImpact:
-      return "轻"
+      return "2 轻"
     case .rigidImpact:
-      return "默认"
+      return "3 适中"
     case .mediumImpact:
-      return "较强"
+      return "4 标准"
     case .heavyImpact:
-      return "强"
+      return "5 强"
     }
   }
 

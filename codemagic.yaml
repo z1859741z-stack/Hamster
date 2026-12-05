@@ -62,6 +62,10 @@ workflows:
             -clonedSourcePackagesDirPath .ci/SourcePackages \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" HAMSTER_GIT_COMMIT="$(git rev-parse --short=8 HEAD)" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Bundle grammar model into keyboard extension
+        script: |
+          set -euo pipefail
+          bash ci_scripts/bundle-grammar-model.sh /tmp/Hamster.xcarchive/Products/Applications/Hamster.app
       - name: Package unsigned IPA
         script: |
           set -euo pipefail
@@ -98,6 +102,12 @@ workflows:
                   if directory == root and info.get('HamsterGitCommit') != short_sha:
                       sys.exit('Wrong or missing HamsterGitCommit in packaged app')
                   print(f'Validated {directory} {version} ({build})')
+              gram = root + 'PlugIns/HamsterKeyboard.appex/wanxiang-lts-zh-hans.gram'
+              if gram not in names or z.getinfo(gram).file_size != 382250028:
+                  sys.exit('Grammar model missing or wrong size in keyboard extension')
+              if root + 'ThirdPartyNotices/wanxiang-lts-zh-hans.NOTICE.txt' not in names:
+                  sys.exit('Grammar model CC BY notice missing')
+              print('Validated grammar model in keyboard extension')
           PY
       - name: Generate IPA sha256
         script: |

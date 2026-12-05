@@ -216,6 +216,9 @@ public extension RimeContext {
       }
     }
 
+    // 整句语言模型：user_data_dir 里放指向键盘包内 .gram 的符号链接（只读 mmap，不复制）。
+    FileManager.linkBundledGrammarModel(into: hasFullAccess ? FileManager.appGroupUserDataDirectoryURL : FileManager.sandboxUserDataDirectory)
+
     // 启动。prebuiltDataDir 指到组里主 App 部署好的 Rime/build：
     // SharedSupport.zip 是 source-only、里面没有 .bin，
     // 默认的 ${shared_data_dir}/build 是空的。
@@ -256,6 +259,10 @@ public extension RimeContext {
     // 覆盖刚解压的内置文件，随后随部署同步到组里；键盘下次出现即生效。
     // 只写主 App 沙盒（SharedSupport 与 userData），不动键盘沙盒的 Rime/，词频不丢。
     try FileManager.regenerateCustomPhraseFile()
+
+    // 整句语言模型（默认开）：只改刚解压的 SharedSupport/rime_ice.schema.yaml，
+    // 不动用户的 rime_ice.custom.yaml 等自定义文件；关掉时保持原样。
+    FileManager.applyGrammarModelToSharedSupport(enabled: configuration.rime?.enableGrammarModel ?? true)
 
     // 判断是否需要覆盖键盘词库文件，如果为否，则先copy键盘词库文件至应用目录
     if let overrideDictFiles = configuration.rime?.overrideDictFiles, overrideDictFiles == false {
@@ -397,6 +404,10 @@ public extension RimeContext {
     // 重置后常用语也要恢复：JSON 在组里没动，按它重新生成 custom_phrase.txt，
     // 否则重置完键盘里的常用语就没了（要用户再去保存一次才能回来）。
     try FileManager.regenerateCustomPhraseFile()
+
+    // 重置后同样按「整句语言模型」开关处理（重置不清 UI 开关，读当前配置）
+    let grammarEnabled = (try? HamsterConfigurationRepositories.shared.loadConfiguration())?.rime?.enableGrammarModel ?? true
+    FileManager.applyGrammarModelToSharedSupport(enabled: grammarEnabled)
 
     Rime.shared.shutdown()
     Rime.shared.start(Rime.createTraits(

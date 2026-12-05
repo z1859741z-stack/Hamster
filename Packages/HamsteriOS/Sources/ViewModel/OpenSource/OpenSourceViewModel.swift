@@ -10,6 +10,8 @@ import Foundation
 class OpenSourceViewModel {
   let openSourceList: [OpenSourceInfo] = [
     .init(name: "librime", projectURL: "https://github.com/rime/librime"),
+    .init(name: "雾凇拼音 rime-ice（GPL-3.0）", projectURL: "https://github.com/iDvel/rime-ice"),
+    .init(name: "万象语法模型 wanxiang-lts-zh-hans（amzxyz，CC BY 4.0）", projectURL: "https://github.com/amzxyz/rime-wanxiang-data"),
     .init(name: "KeyboardKit", projectURL: "https://github.com/KeyboardKit/KeyboardKit"),
     .init(name: "Runestone", projectURL: "https://github.com/simonbs/Runestone"),
     .init(name: "TreeSitterLanguages", projectURL: "https://github.com/simonbs/TreeSitterLanguages"),

@@ -58,6 +58,8 @@ public class KeyboardTouchView: NibLessView {
   }
 
   override public func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+    // 手指按下就预热触感生成器（开关关着时什么都不做）
+    KeyTapHaptics.shared.prepare()
     for touch in touches {
       // 返回 touch 在给定视图坐标系中的当前位置。
       let point = touch.location(in: self)

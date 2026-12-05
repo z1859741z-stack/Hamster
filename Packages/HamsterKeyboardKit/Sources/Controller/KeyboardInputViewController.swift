@@ -55,6 +55,8 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     // 每次弹出前同步重读组配置：文件没变就跳过（reload 里按 mtime 判断，约 28ms 省掉），
     // 只有变了才重读，液态玻璃开关等偏好以这次为准；setupRIME 里的异步重读不变（引擎启动那条路还用它）。
     keyboardContext.reloadHamsterConfiguration()
+    // 触感：键盘出现时就按最新配置预热生成器，第一下按键不拖沓
+    Self.configureKeyTapHaptics(keyboardContext.hamsterConfiguration)
     // 豆包风格自带「点击说话」：告诉系统本键盘有自己的语音键，Face ID 机型上系统就不在地球键右边再放听写麦克风
     // （Apple 文档 hasDictationKey；只影响系统那颗按钮，不需要麦克风权限、不联网）。
     hasDictationKey = keyboardContext.isDoubaoStyleEnabled
@@ -386,6 +388,15 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     let fresh = Self.makeFeedbackSettings(from: configuration)
     keyboardFeedbackSettings.audioConfiguration = fresh.audioConfiguration
     keyboardFeedbackSettings.hapticConfiguration = fresh.hapticConfiguration
+    Self.configureKeyTapHaptics(configuration)
+  }
+
+  /// 按配置开关/强度设置 KeyTapHaptics，开着时顺便预热。
+  private static func configureKeyTapHaptics(_ configuration: HamsterConfiguration?) {
+    KeyTapHaptics.shared.configure(
+      enabled: configuration?.keyboard?.enableHapticFeedback ?? false,
+      level: configuration?.keyboard?.hapticFeedbackIntensity ?? 3
+    )
   }
 
   /**

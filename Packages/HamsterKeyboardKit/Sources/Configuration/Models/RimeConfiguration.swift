@@ -36,7 +36,10 @@ public struct RimeConfiguration: Codable, Hashable {
   /// Emoji 候选开关。默认 true（与 rime_ice 方案 switches 里 emoji 的 reset: 1 一致，即默认开）。
   public var emojiCandidateEnabled: Bool?
 
-  public init(maximumNumberOfCandidateWords: Int? = nil, keyValueOfSwitchSimplifiedAndTraditional: String? = nil, overrideDictFiles: Bool? = nil, regexOnOverrideDictFiles: [String]? = nil, regexOnCopyAppGroupDictFile: [String]? = nil, fullShapePunctuation: Bool? = nil, emojiCandidateEnabled: Bool? = nil) {
+  /// 整句语言模型（万象 LTS 简体语法模型）开关。nil 视为开。改动后需重新部署。
+  public var enableGrammarModel: Bool?
+
+  public init(maximumNumberOfCandidateWords: Int? = nil, keyValueOfSwitchSimplifiedAndTraditional: String? = nil, overrideDictFiles: Bool? = nil, regexOnOverrideDictFiles: [String]? = nil, regexOnCopyAppGroupDictFile: [String]? = nil, fullShapePunctuation: Bool? = nil, emojiCandidateEnabled: Bool? = nil, enableGrammarModel: Bool? = nil) {
     self.maximumNumberOfCandidateWords = maximumNumberOfCandidateWords
     self.keyValueOfSwitchSimplifiedAndTraditional = keyValueOfSwitchSimplifiedAndTraditional
     self.overrideDictFiles = overrideDictFiles
@@ -44,6 +47,7 @@ public struct RimeConfiguration: Codable, Hashable {
     self.regexOnCopyAppGroupDictFile = regexOnCopyAppGroupDictFile
     self.fullShapePunctuation = fullShapePunctuation
     self.emojiCandidateEnabled = emojiCandidateEnabled
+    self.enableGrammarModel = enableGrammarModel
   }
 
   public init(from decoder: Decoder) throws {
@@ -55,6 +59,7 @@ public struct RimeConfiguration: Codable, Hashable {
     self.regexOnCopyAppGroupDictFile = try container.decodeIfPresent([String].self, forKey: .regexOnCopyAppGroupDictFile)
     self.fullShapePunctuation = try container.decodeIfPresent(Bool.self, forKey: .fullShapePunctuation)
     self.emojiCandidateEnabled = try container.decodeIfPresent(Bool.self, forKey: .emojiCandidateEnabled)
+    self.enableGrammarModel = try container.decodeIfPresent(Bool.self, forKey: .enableGrammarModel)
   }
 
   enum CodingKeys: CodingKey {
@@ -65,6 +70,7 @@ public struct RimeConfiguration: Codable, Hashable {
     case regexOnCopyAppGroupDictFile
     case fullShapePunctuation
     case emojiCandidateEnabled
+    case enableGrammarModel
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -76,5 +82,6 @@ public struct RimeConfiguration: Codable, Hashable {
     try container.encodeIfPresent(self.regexOnCopyAppGroupDictFile, forKey: .regexOnCopyAppGroupDictFile)
     try container.encodeIfPresent(self.fullShapePunctuation, forKey: .fullShapePunctuation)
     try container.encodeIfPresent(self.emojiCandidateEnabled, forKey: .emojiCandidateEnabled)
+    try container.encodeIfPresent(self.enableGrammarModel, forKey: .enableGrammarModel)
   }
 }

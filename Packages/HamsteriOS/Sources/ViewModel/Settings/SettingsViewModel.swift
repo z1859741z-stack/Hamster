@@ -307,6 +307,28 @@ extension SettingsViewModel {
       return
     }
 
+    // 3.2.4 整句语言模型（默认开）：已装过的设备升级后自动重新部署一次，
+    // 让 rime_ice 用上键盘里自带的语法模型；首次安装走下面的首次部署，这里只记标记。
+    let grammarMigrationKey = "hamster.grammarModel.deployed.v1"
+    if UserDefaults.standard.isFirstRunning {
+      UserDefaults.standard.set(true, forKey: grammarMigrationKey)
+    } else if !UserDefaults.standard.bool(forKey: grammarMigrationKey) {
+      UserDefaults.standard.set(true, forKey: grammarMigrationKey)
+      if HamsterAppDependencyContainer.shared.configuration.rime?.enableGrammarModel ?? true {
+        await ProgressHUD.animate("启用整句语言模型，正在重新部署……", interaction: false)
+        var configuration = HamsterAppDependencyContainer.shared.configuration
+        do {
+          try rimeViewModel.rimeContext.deployment(configuration: &configuration)
+          HamsterAppDependencyContainer.shared.configuration = configuration
+          await ProgressHUD.success("部署完成", interaction: false, delay: 1.5)
+        } catch {
+          Logger.statistics.error("grammar model migration deploy error: \(error.localizedDescription)")
+          await ProgressHUD.failed("重新部署失败，请到 RIME 页手动「重新部署」", interaction: false, delay: 3)
+        }
+      }
+      return
+    }
+
     // 判断应用是否首次运行
     guard UserDefaults.standard.isFirstRunning else { return }
 

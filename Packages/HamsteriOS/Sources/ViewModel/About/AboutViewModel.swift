@@ -38,6 +38,10 @@ public class AboutViewModel: ObservableObject {
         await ProgressHUD.success("复制成功", interaction: false, delay: 1.5)
       }),
       .init(text: "许可证", secondaryText: "GPLv3", type: .settings),
+      .init(text: "整句语言模型", secondaryText: "万象 LTS 简体 · amzxyz · CC BY 4.0", type: .settings, buttonAction: {
+        UIPasteboard.general.string = "整句语言模型：wanxiang-lts-zh-hans.gram（Rime 万象语法模型 LTS），作者 amzxyz，https://github.com/amzxyz/rime-wanxiang-data ，许可 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。仓输入法原样打包，未修改。"
+        await ProgressHUD.success("已复制模型署名与许可", interaction: false, delay: 1.5)
+      }),
       .init(text: "联系邮箱", secondaryText: "morse.hsiao@gmail.com", type: .settings),
       .init(text: "开源地址", secondaryText: "https://github.com/imfuxiao/Hamster", type: .settings),
       .init(text: "使用开源库列表", accessoryType: .disclosureIndicator, type: .navigation, navigationAction: { [unowned self] in displayOpenSourceView = true })

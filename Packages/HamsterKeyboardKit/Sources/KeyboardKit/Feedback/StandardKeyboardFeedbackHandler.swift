@@ -122,6 +122,8 @@ open class StandardKeyboardFeedbackHandler: KeyboardFeedbackHandler {
     guard action != .none else { return }
     let custom = hapticConfig.actions.first { $0.action == action && $0.gesture == gesture }
     if let custom = custom { return custom.feedback.trigger() }
+    // 3.2.4：触感开着时走预热好的 KeyTapHaptics（按键种类区分、五档强度、连续删除更轻）
+    if KeyTapHaptics.shared.isEnabled { return KeyTapHaptics.shared.fire(for: gesture, on: action) }
     if action == .space && gesture == .longPress { return hapticConfig.longPressOnSpace.trigger() }
     switch gesture {
     case .doubleTap: hapticConfig.doubleTap.trigger()

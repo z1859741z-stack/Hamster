@@ -1,7 +1,7 @@
 //
 //  SimplePreferencesViewModel.swift
 //
-//  精简设置页：四项偏好（候选个数、触感开关+强度、中文标点全/半角、Emoji 候选开关）
+//  精简设置页：候选个数、整句语言模型、触感开关+强度（五档）、中文标点全/半角、Emoji 候选开关
 //  + 一个调试开关（显示弹出耗时，默认关）。
 //  四项都走现有双写通道（configuration + applicationConfiguration），
 //  靠 didSet 异步写进 App Group 的 build/hamster.plist；键盘每次出现时重读。
@@ -71,6 +71,29 @@ public class SimplePreferencesViewModel {
     set {
       HamsterAppDependencyContainer.shared.configuration.rime?.emojiCandidateEnabled = newValue
       HamsterAppDependencyContainer.shared.applicationConfiguration.rime?.emojiCandidateEnabled = newValue
+    }
+  }
+
+  // MARK: - 整句语言模型（新增；默认开，nil 视为开；改动后自动重新部署）
+
+  public var enableGrammarModel: Bool {
+    get {
+      HamsterAppDependencyContainer.shared.configuration.rime?.enableGrammarModel ?? true
+    }
+    set {
+      HamsterAppDependencyContainer.shared.configuration.rime?.enableGrammarModel = newValue
+      HamsterAppDependencyContainer.shared.applicationConfiguration.rime?.enableGrammarModel = newValue
+    }
+  }
+
+  /// 触感强度 0–4 的显示文字（五档；默认 3 =「标准」，轻而脆）
+  public static func hapticLevelText(_ level: Int) -> String {
+    switch level {
+    case ...0: return "1 很轻"
+    case 1: return "2 轻"
+    case 2: return "3 适中"
+    case 3: return "4 标准"
+    default: return "5 强"
     }
   }
 
@@ -154,7 +177,26 @@ public class SimplePreferencesViewModel {
           maximumNumberOfCandidateWords = Int($0)
         }),
     ]),
-    .init(title: "触感", items: [
+    .init(
+      title: "整句",
+      footer: "整句语言模型（默认开）：用万象 LTS 简体语法模型（作者 amzxyz，CC BY 4.0）给整句排序，长句一次打对的更多；模型约 365 MB 随键盘安装，只读、完全离线。开关后会自动重新部署（约半分钟）。不会改动你自己的 rime_ice.custom.yaml 等自定义文件；如果你在自定义文件里写了 grammar 设置，以你的为准。",
+      items: [
+        .init(
+          text: "整句语言模型",
+          type: .toggle,
+          toggleValue: { [unowned self] in enableGrammarModel },
+          toggleHandled: { [unowned self] in
+            guard $0 != enableGrammarModel else { return }
+            enableGrammarModel = $0
+            Task { @MainActor in
+              await HamsterAppDependencyContainer.shared.rimeViewModel.rimeDeploy()
+            }
+          }),
+      ]),
+    .init(
+      title: "触感",
+      footer: "震动需要先在 iPhone「设置 › 通用 › 键盘 › 键盘 › 仓输入法」里打开「允许完全访问」，否则 iOS 不让第三方键盘震动。仓输入法不联网，打开完全访问只为震动。触感在手指按下时立即触发，五档强度，默认「4 标准」轻而脆；删除、空格、回车手感略有区别，长按连续删除时更轻。",
+      items: [
       .init(
         text: "触感反馈",
         type: .toggle,
@@ -165,7 +207,7 @@ public class SimplePreferencesViewModel {
       .init(
         text: "触感强度",
         type: .step,
-        textValue: { [unowned self] in String(hapticFeedbackIntensity) },
+        textValue: { [unowned self] in Self.hapticLevelText(hapticFeedbackIntensity) },
         minValue: 0,
         maxValue: 4,
         stepValue: 1,
