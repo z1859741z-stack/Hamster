@@ -13,10 +13,26 @@ url="https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/$name"
 expected_sha=f01ab9c6343840d5e0a65f1397e1150e6d82a4c4521070a5264dfd7d59fe6aa7
 expected_size=382250028
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-curl --fail --location --silent --show-error --retry 3 --connect-timeout 30 "$url" -o "$tmp/$name"
-size=$(stat -f %z "$tmp/$name" 2>/dev/null || stat -c %s "$tmp/$name")
-sha=$(shasum -a 256 "$tmp/$name" | awk '{print $1}')
-[ "$size" = "$expected_size" ] && [ "$sha" = "$expected_sha" ] || { echo "grammar model mismatch: size $size sha $sha" >&2; exit 1; }
+# 上游 LTS 资产会被原地替换（2026-12-05 21:01 CST 换过一次，sha 变了）。校验不过就改用本仓库 model-mirror 分支里
+# 同一份文件的原样分片（固定到提交 ed36071，CC BY 4.0），拼接后用同一 sha256 校验；两处都不对才失败。
+mirror_commit=ed360716d10afc3f57de969576e5e0b3cd18632c
+mirror_base="https://raw.githubusercontent.com/z1859741z-stack/Hamster/$mirror_commit/$name.part"
+verify() {
+  size=$(wc -c < "$tmp/$name" | tr -d " ")
+  sha=$(shasum -a 256 "$tmp/$name" | awk '{print $1}')
+  [ "$size" = "$expected_size" ] && [ "$sha" = "$expected_sha" ]
+}
+if curl --fail --location --silent --show-error --retry 3 --connect-timeout 30 "$url" -o "$tmp/$name" && verify; then
+  echo "grammar model: upstream LTS asset matches pin"
+else
+  echo "grammar model: upstream asset missing or changed (size ${size:-?} sha ${sha:-?}); using pinned mirror $mirror_commit" >&2
+  : > "$tmp/$name"
+  for i in 0 1 2 3; do
+    curl --fail --location --silent --show-error --retry 3 --connect-timeout 30 "$mirror_base$i" >> "$tmp/$name"
+  done
+  verify || { echo "grammar model mismatch: size $size sha $sha" >&2; exit 1; }
+  echo "grammar model: mirror matches pin"
+fi
 install -m 0644 "$tmp/$name" "$appex/$name"
 notice='Hamster (仓输入法) bundles, unmodified, the Rime grammar model
 "wanxiang-lts-zh-hans.gram" (Rime 万象语法模型 LTS, 简体中文)
