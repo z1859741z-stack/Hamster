@@ -101,6 +101,11 @@ extension MainViewController {
   override open func viewDidLoad() {
     super.viewDidLoad()
 
+    // 3.2.5 仿豆包设置页：导航栏页面底色、无阴影线、返回只留「<」；开关等控件用豆包蓝
+    view.tintColor = DoubaoTheme.accent
+    DoubaoTheme.apply(to: primaryNavigationViewController)
+    DoubaoTheme.apply(to: secondaryNavigationViewController)
+
     /// 动态控制导航
     mainViewModel.subViewPublished
       .receive(on: DispatchQueue.main)
@@ -152,7 +157,8 @@ extension MainViewController {
     case .colorSchema:
       presentKeyboardColorViewController()
     case .feedback:
-      presentKeyboardFeedbackViewController()
+      // 3.2.5：按键反馈换成仿豆包的新页面（旧 KeyboardFeedbackViewController 保留不用）
+      if let vc = DoubaoPages.makeViewController(for: .feedback) { presentViewController(vc) }
     case .rime:
       presentRimeViewController()
     case .backup:
@@ -162,7 +168,9 @@ extension MainViewController {
     case .main:
       presentMainViewController()
     default:
-      return
+      if let vc = DoubaoPages.makeViewController(for: subView) {
+        presentViewController(vc)
+      }
     }
   }
 

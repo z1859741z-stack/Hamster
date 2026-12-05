@@ -721,9 +721,31 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
     self.insertTextPatch(char)
   }
 
+  /// 快捷格式输入（3.2.5，默认关）：中文与数字/英文相邻时在中间补一个空格。
+  /// 只看光标前一个字符与将要上屏的第一个字符：汉字→字母数字、字母数字→汉字 时返回 " "。
+  func autoSpacePrefix(for text: String) -> String {
+    guard keyboardContext.hamsterConfiguration?.keyboard?.autoSpaceBetweenCJKAndAlnum == true,
+          let first = text.unicodeScalars.first,
+          let last = textDocumentProxy.documentContextBeforeInput?.unicodeScalars.last
+    else { return "" }
+    func isCJK(_ s: Unicode.Scalar) -> Bool {
+      switch s.value {
+      case 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0x20000...0x2FA1F: return true
+      default: return false
+      }
+    }
+    func isAlnum(_ s: Unicode.Scalar) -> Bool {
+      s.isASCII && CharacterSet.alphanumerics.contains(s)
+    }
+    if (isCJK(last) && isAlnum(first)) || (isAlnum(last) && isCJK(first)) {
+      return " "
+    }
+    return ""
+  }
+
   open func insertText(_ text: String) {
     if keyboardContext.keyboardType.isAlphabetic {
-      textDocumentProxy.insertText(text)
+      textDocumentProxy.insertText(autoSpacePrefix(for: text) + text)
       return
     }
 
@@ -1067,6 +1089,19 @@ private extension KeyboardInputViewController {
       // 弹出耗时调试开关（默认关）：只在开时才在键盘内显示本次弹出耗时。
       let showPopupLatency = configuration?.keyboard?.showPopupLatency ?? false
 
+      // 清空个人词库（3.2.5）：主 App 点「清空」会写新令牌；与键盘本地记录不同 →
+      // 先停引擎（让 LevelDB 释放），删键盘沙盒里的 *.userdb / *.userdb.txt（含 sync/），记下令牌，后面照常启动。
+      if let token = configuration?.rime?.userDictionaryResetToken, !token.isEmpty,
+         UserDefaults.standard.string(forKey: hamsterUserDictionaryResetTokenKey) != token
+      {
+        if await rimeContext.isRunning {
+          await self.shutdownRIME()
+        }
+        FileManager.removeRimeUserDictionaries(in: FileManager.sandboxUserDataDirectory)
+        UserDefaults.standard.set(token, forKey: hamsterUserDictionaryResetTokenKey)
+        buildChanged = true
+      }
+
       if await rimeContext.isRunning {
         if buildChanged {
           // 重启引擎，让新 build 生效；start 里会重新选方案。
@@ -1286,7 +1321,7 @@ private extension KeyboardInputViewController {
         self.adjustTextPosition(byCharacterOffset: -1)
       }
     } else {
-      textDocumentProxy.insertText(text)
+      textDocumentProxy.insertText(autoSpacePrefix(for: text) + text)
     }
     refreshDoubaoReturnKeySoon()
 
@@ -1297,6 +1332,9 @@ private extension KeyboardInputViewController {
     }
   }
 }
+
+/// 键盘本地记录的「清空个人词库」令牌（键盘自己的 UserDefaults，3.2.5）
+private let hamsterUserDictionaryResetTokenKey = "hamster.userDictionaryResetToken.applied"
 
 extension UIKeyboardType {
   var isNumberType: Bool {

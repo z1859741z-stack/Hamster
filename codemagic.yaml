@@ -144,6 +144,30 @@ workflows:
       - .ci/shots/*.log
       - .ci/shots/*.json
 
+  # 主 App 设置页（仿豆包，3.2.5）模拟器截图：只能通过 Codemagic API 手动启动（没有 triggering），不出 IPA。
+  main-app-shots:
+    name: Main app settings simulator screenshots
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: 26.6
+    scripts:
+      - name: Prepare pinned librime XCFramework and licenses
+        script: |
+          set -euo pipefail
+          bash ci_scripts/prepare-rime-framework.sh
+      - name: Build fixed offline schema resources
+        script: |
+          set -euo pipefail
+          bash ci_scripts/build-schema-fixed.sh --third-party-notices Frameworks/CI-licenses/librime-xcframework/third-party-notices.zip
+      - name: Simulator screenshots
+        script: |
+          bash ci_scripts/main-app-shots.sh
+    artifacts:
+      - .ci/shots/*.png
+      - .ci/shots/*.txt
+      - .ci/shots/*.log
+
   # 离线语法模型评测：macOS 上用同一个 librime 跑 rime_ice + 各候选 .gram，
   # 输出整句准确率、内存（phys_footprint）与单键耗时。只能通过 API 手动启动，不出 IPA。
   gram-bench:

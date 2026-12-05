@@ -264,6 +264,9 @@ public extension RimeContext {
     // 不动用户的 rime_ice.custom.yaml 等自定义文件；关掉时保持原样。
     FileManager.applyGrammarModelToSharedSupport(enabled: configuration.rime?.enableGrammarModel ?? true)
 
+    // 模糊拼音（3.2.5）：同样只改刚解压的 rime_ice.schema.yaml 的 speller/algebra。
+    FileManager.applyFuzzyPinyinToSharedSupport(options: configuration.rime?.fuzzyPinyin)
+
     // 判断是否需要覆盖键盘词库文件，如果为否，则先copy键盘词库文件至应用目录
     if let overrideDictFiles = configuration.rime?.overrideDictFiles, overrideDictFiles == false {
       let regex = configuration.rime?.regexOnOverrideDictFiles ?? []
@@ -406,8 +409,10 @@ public extension RimeContext {
     try FileManager.regenerateCustomPhraseFile()
 
     // 重置后同样按「整句语言模型」开关处理（重置不清 UI 开关，读当前配置）
-    let grammarEnabled = (try? HamsterConfigurationRepositories.shared.loadConfiguration())?.rime?.enableGrammarModel ?? true
+    let savedConfiguration = try? HamsterConfigurationRepositories.shared.loadConfiguration()
+    let grammarEnabled = savedConfiguration?.rime?.enableGrammarModel ?? true
     FileManager.applyGrammarModelToSharedSupport(enabled: grammarEnabled)
+    FileManager.applyFuzzyPinyinToSharedSupport(options: savedConfiguration?.rime?.fuzzyPinyin)
 
     Rime.shared.shutdown()
     Rime.shared.start(Rime.createTraits(

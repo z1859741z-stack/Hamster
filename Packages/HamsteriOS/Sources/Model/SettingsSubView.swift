@@ -45,6 +45,26 @@ public enum SettingsSubView: String {
   /// 主页面
   case main
 
+  // 3.2.5 仿豆包设置页新增的页面（URL 路径名同 rawValue，可直达）
+  /// 键盘类型
+  case keyboardType
+  /// 布局与显示
+  case layoutDisplay
+  /// 模糊拼音
+  case fuzzyPinyin
+  /// 输入推荐
+  case inputRecommend
+  /// 快捷格式输入
+  case quickFormat
+  /// 词库管理
+  case dictionary
+  /// 输入模式与信息保护
+  case privacyMode
+  /// 系统权限设置
+  case systemPermission
+  /// 调试选项
+  case debugOptions
+
 
   /// 空页面
   case none

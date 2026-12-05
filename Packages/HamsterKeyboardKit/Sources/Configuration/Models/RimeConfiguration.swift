@@ -39,7 +39,13 @@ public struct RimeConfiguration: Codable, Hashable {
   /// 整句语言模型（万象 LTS 简体语法模型）开关。nil 视为开。改动后需重新部署。
   public var enableGrammarModel: Bool?
 
-  public init(maximumNumberOfCandidateWords: Int? = nil, keyValueOfSwitchSimplifiedAndTraditional: String? = nil, overrideDictFiles: Bool? = nil, regexOnOverrideDictFiles: [String]? = nil, regexOnCopyAppGroupDictFile: [String]? = nil, fullShapePunctuation: Bool? = nil, emojiCandidateEnabled: Bool? = nil, enableGrammarModel: Bool? = nil) {
+  /// 模糊拼音（3.2.5）：选中的模糊音对 id（如 "z-zh"、"n-l"、"in-ing"）。nil/空=不开。改动后需重新部署。
+  public var fuzzyPinyin: [String]?
+
+  /// 清空个人词库令牌（3.2.5）：主 App 每次「清空」生成新 UUID；键盘发现与本地记录不同就删掉自己沙盒里的用户词库。
+  public var userDictionaryResetToken: String?
+
+  public init(maximumNumberOfCandidateWords: Int? = nil, keyValueOfSwitchSimplifiedAndTraditional: String? = nil, overrideDictFiles: Bool? = nil, regexOnOverrideDictFiles: [String]? = nil, regexOnCopyAppGroupDictFile: [String]? = nil, fullShapePunctuation: Bool? = nil, emojiCandidateEnabled: Bool? = nil, enableGrammarModel: Bool? = nil, fuzzyPinyin: [String]? = nil, userDictionaryResetToken: String? = nil) {
     self.maximumNumberOfCandidateWords = maximumNumberOfCandidateWords
     self.keyValueOfSwitchSimplifiedAndTraditional = keyValueOfSwitchSimplifiedAndTraditional
     self.overrideDictFiles = overrideDictFiles
@@ -48,6 +54,8 @@ public struct RimeConfiguration: Codable, Hashable {
     self.fullShapePunctuation = fullShapePunctuation
     self.emojiCandidateEnabled = emojiCandidateEnabled
     self.enableGrammarModel = enableGrammarModel
+    self.fuzzyPinyin = fuzzyPinyin
+    self.userDictionaryResetToken = userDictionaryResetToken
   }
 
   public init(from decoder: Decoder) throws {
@@ -60,6 +68,8 @@ public struct RimeConfiguration: Codable, Hashable {
     self.fullShapePunctuation = try container.decodeIfPresent(Bool.self, forKey: .fullShapePunctuation)
     self.emojiCandidateEnabled = try container.decodeIfPresent(Bool.self, forKey: .emojiCandidateEnabled)
     self.enableGrammarModel = try container.decodeIfPresent(Bool.self, forKey: .enableGrammarModel)
+    self.fuzzyPinyin = try container.decodeIfPresent([String].self, forKey: .fuzzyPinyin)
+    self.userDictionaryResetToken = try container.decodeIfPresent(String.self, forKey: .userDictionaryResetToken)
   }
 
   enum CodingKeys: CodingKey {
@@ -71,6 +81,8 @@ public struct RimeConfiguration: Codable, Hashable {
     case fullShapePunctuation
     case emojiCandidateEnabled
     case enableGrammarModel
+    case fuzzyPinyin
+    case userDictionaryResetToken
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -83,5 +95,7 @@ public struct RimeConfiguration: Codable, Hashable {
     try container.encodeIfPresent(self.fullShapePunctuation, forKey: .fullShapePunctuation)
     try container.encodeIfPresent(self.emojiCandidateEnabled, forKey: .emojiCandidateEnabled)
     try container.encodeIfPresent(self.enableGrammarModel, forKey: .enableGrammarModel)
+    try container.encodeIfPresent(self.fuzzyPinyin, forKey: .fuzzyPinyin)
+    try container.encodeIfPresent(self.userDictionaryResetToken, forKey: .userDictionaryResetToken)
   }
 }
